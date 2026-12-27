@@ -288,7 +288,7 @@ test('the door it reads through exists all the way to the poller', () => {
 
   assert.match(preload, /bill:\s*\{[\s\S]{0,200}getStatus/, 'preload does not expose it');
   assert.match(ipc, /ipcMain\.handle\('bill:get-status'/, 'no handler answers it');
-  assert.match(main, /setupHardwareIPC\(hardwareManager,\s*kotManager,\s*billManager\)/,
+  assert.match(main, /setupHardwareIPC\(hardwareManager,\s*kotManager,\s*billManager(?:\s*,|\s*\))/,
     'the handler is registered without a bill manager, so it always answers "not running"');
 });
 

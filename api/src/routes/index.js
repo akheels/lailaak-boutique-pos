@@ -25,6 +25,7 @@ const expensesRoutes = require('./expenses.routes');
 const installRoutes = require('./install.routes');
 const invoicesRoutes = require('./invoices.routes');
 const inventoryCountsRoutes = require('./inventory-counts.routes');
+const locationsRoutes = require('./locations.routes');
 const itemsRoutes = require('./items.routes');
 const onlineOrderingRoutes = require('./online-ordering.routes');
 const loyaltyRoutes = require('./loyalty.routes');
@@ -47,6 +48,7 @@ const usersRoutes = require('./users.routes'); // Updated from userRoutes
 const recoveryRoutes = require('./recovery.routes');
 const variantsRoutes = require('./variants.routes');
 const whatsappRoutes = require('./whatsapp.routes');
+const tunnelRoutes = require('./tunnel.routes');
 
 // Root endpoint for /api
 router.get('/', (req, res) => {
@@ -93,6 +95,7 @@ router.use('/expenses', expensesRoutes);
 router.use('/install', installRoutes);
 router.use('/invoices', invoicesRoutes);
 router.use('/inventory-counts', inventoryCountsRoutes);
+router.use('/locations', locationsRoutes);
 router.use('/items', itemsRoutes);
 router.use('/online-ordering', onlineOrderingRoutes);
 router.use('/loyalty', loyaltyRoutes);
@@ -121,5 +124,6 @@ router.use('/users/recovery', recoveryRoutes);
 router.use('/users', usersRoutes);
 router.use('/variants', variantsRoutes);
 router.use('/whatsapp', whatsappRoutes);
+router.use('/tunnel', tunnelRoutes);
 
 module.exports = router;
