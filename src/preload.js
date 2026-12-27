@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   desktop: {
     open:         (target) => ipcRenderer.invoke('desktop:open', target),
     capabilities: () => ipcRenderer.invoke('desktop:capabilities'),
+    getBrand:     () => ipcRenderer.invoke('desktop:get-brand'),
     getBehaviour: () => ipcRenderer.invoke('desktop:behaviour-get'),
     saveBehaviour: (patch) => ipcRenderer.invoke('desktop:behaviour-save', patch),
     onNavigate: (callback) => {
@@ -376,6 +377,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
        phone has stopped finding the till. */
     checkFirewall: () => ipcRenderer.invoke('handsets:check'),
     allowThroughFirewall: () => ipcRenderer.invoke('handsets:allow')
+  },
+  wirelessScanner: {
+    getStatus: (selectedIp) => ipcRenderer.invoke('wireless-scanner:get-status', selectedIp),
+    setEnabled: (enabled) => ipcRenderer.invoke('wireless-scanner:set-enabled', !!enabled),
+    updateSettings: (patch) => ipcRenderer.invoke('wireless-scanner:update-settings', patch),
+    testType: (text) => ipcRenderer.invoke('wireless-scanner:test-type', text),
+    retype: (text, format) => ipcRenderer.invoke('wireless-scanner:retype', text, format),
+    clearHistory: () => ipcRenderer.invoke('wireless-scanner:clear-history'),
+    clearErrors: () => ipcRenderer.invoke('wireless-scanner:clear-errors'),
+    onState: (callback) => {
+      if (typeof callback !== 'function') return () => {};
+      const handler = (_event, state) => callback(state);
+      ipcRenderer.on('wireless-scanner:state', handler);
+      return () => ipcRenderer.removeListener('wireless-scanner:state', handler);
+    },
   }
 });
 

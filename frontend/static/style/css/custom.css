@@ -227,6 +227,20 @@
     font-weight: 700;
     color: var(--theme-primary-color, #506fe4);
 }
+.logobar h1.title_h2,
+.mobile-logobar h1.title_h2 {
+    font-size: 20px;
+    line-height: 1.25;
+    margin: 0;
+    padding: 0 10px;
+    overflow-wrap: break-word;
+}
+.logobar h1.title_h2.title_h2--compact,
+.mobile-logobar h1.title_h2.title_h2--compact {
+    font-size: 14px;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+}
 .border-header{
     border-bottom:1px solid #ccc !important;
 }

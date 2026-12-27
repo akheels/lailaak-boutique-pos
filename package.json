@@ -175,6 +175,8 @@
       "src/hardware-manager.html",
       "src/hardware-manager.js",
       "src/hardware-ipc.js",
+      "src/wireless-scanner.js",
+      "src/wireless-scanner-ui/**",
       "src/kot-manager.js",
       "src/bill-manager.js",
       "src/print-window-guard.js",
@@ -705,10 +707,14 @@
     "@serialport/parser-readline": "^13.0.0",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.9",
+    "koffi": "^3.5.1",
     "mongodb": "7.10.0",
     "pdf-to-printer": "^5.8.1",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
     "serialport": "^13.0.0",
-    "unzipper": "0.12.5"
+    "unzipper": "0.12.5",
+    "ws": "^8.23.4"
   },
   "overrides": {
     "sharp": "$sharp",

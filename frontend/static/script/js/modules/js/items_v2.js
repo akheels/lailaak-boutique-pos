@@ -20,7 +20,23 @@
             category_id: f.categoryId || '', category_name: f.categoryName || '', barcode_id: f.barcode.trim(), sku_id: f.sku.trim(),
             description: f.description.trim(), unit: 'qty', ecommerce: false, open_price: false, item_weight_machine_based: false };
     }
-    if (typeof module === 'object' && module.exports) { module.exports = { assess: assess, payload: payload }; return; }
+    function generateBarcode() {
+        var n = 0;
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+            var buf = new Uint32Array(1);
+            crypto.getRandomValues(buf);
+            n = buf[0] % 1000000000;
+        } else {
+            n = Math.floor(Math.random() * 1000000000);
+        }
+        var body = '200' + String(n).padStart(9, '0');
+        var sum = 0;
+        for (var i = body.length - 1, weight = 3; i >= 0; i--, weight = weight === 3 ? 1 : 3) {
+            sum += Number(body[i]) * weight;
+        }
+        return body + String((10 - (sum % 10)) % 10);
+    }
+    if (typeof module === 'object' && module.exports) { module.exports = { assess: assess, payload: payload, generateBarcode: generateBarcode }; return; }
     var P = root.PosnicPro, $ = root.jQuery;
     var businessContext = null, capabilities = {}, savedItemId = null, editing = false, savedBranch = null;
     var existingItem = null, editBaseline = null, editSequence = 0;
@@ -212,7 +228,26 @@
             ['_id','id','branch_id','branch_access','license','created_date','updated_date'].forEach(function(k){delete requestData[k];});
         }
         if (editing) delete requestData.available_quantity;
-        P.request({ url: editing ? 'items/' + encodeURIComponent(savedItemId) + '/details' : f.family ? 'items/createFamily' : 'items', method: editing ? 'PUT' : 'POST', data: JSON.stringify(f.family ? P.itemsV2Details.family(requestData) : requestData) }, function (r) {
+        var outgoing = f.family ? P.itemsV2Details.family(requestData) : requestData;
+        if (!editing) {
+            if (f.family && Array.isArray(outgoing.items)) {
+                var usedCodes = new Set(outgoing.items.map(function (row) { return String(row.barcode_id || '').trim(); }).filter(Boolean));
+                outgoing.items.forEach(function (row) {
+                    if (!String(row.barcode_id || '').trim()) {
+                        var generated = generateBarcode();
+                        while (usedCodes.has(generated)) generated = generateBarcode();
+                        usedCodes.add(generated);
+                        row.barcode_id = generated;
+                        row.auto_barcode = true;
+                    }
+                });
+            } else if (!String(outgoing.barcode_id || '').trim()) {
+                outgoing.barcode_id = generateBarcode();
+                outgoing.auto_barcode = true;
+                data.barcode_id = outgoing.barcode_id;
+            }
+        }
+        P.request({ url: editing ? 'items/' + encodeURIComponent(savedItemId) + '/details' : f.family ? 'items/createFamily' : 'items', method: editing ? 'PUT' : 'POST', data: JSON.stringify(outgoing) }, function (r) {
             unlock();
             if (!r || r.type !== 'success') { fail(r && r.message || 'Couldn’t save. Your entries are still here.'); return; }
             saved = true; document.getElementById('iv2-fields').disabled = true; document.getElementById('iv2-save').disabled = true; text('iv2-save', 'Saved');
@@ -221,6 +256,10 @@
             savedItemId = id; savedBranch = P.local.get('branch_id_set');
             if (!f.family && r.data) {
                 if (r.data.itemid != null) document.getElementById('iv2-sku').value = r.data.itemid;
+                if (r.data.barcode_id != null) {
+                    document.getElementById('iv2-barcode').value = r.data.barcode_id;
+                    data.barcode_id = r.data.barcode_id;
+                }
                 if (typeof r.data.track_inventory === 'boolean') document.querySelector('#items_v2 [name="iv2-stock"][value="' + (r.data.track_inventory ? 'tracked' : 'untracked') + '"]').checked = r.data.track_inventory;
             }
             document.getElementById('iv2-copy-source').value = '';
@@ -257,6 +296,18 @@
             var action = button && button.dataset.iv2Action;
             if (action === 'retry') loadTax();
             if (action === 'add-stock') document.getElementById('iv2-quantity').focus();
+            if (action === 'generate-barcode') {
+                var sameSku = document.getElementById('iv2-same-sku');
+                if (sameSku && sameSku.checked) sameSku.checked = false;
+                var barcodeInput = document.getElementById('iv2-barcode');
+                var previous = barcodeInput.value;
+                var next = generateBarcode();
+                while (next === previous) next = generateBarcode();
+                barcodeInput.readOnly = false;
+                barcodeInput.value = next;
+                barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+                barcodeInput.focus();
+            }
         });
         document.getElementById('iv2-name').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('iv2-price').focus(); } });
         document.getElementById('iv2-price').addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); if (selected('iv2-stock') === 'tracked') document.getElementById('iv2-quantity').focus(); else save(); } });
@@ -340,7 +391,7 @@
         capabilities = readCapabilities();
         render();
     });
-    P.items_v2 = { showEdit: showEdit, showClone: function(id){showEdit(id,true);}, showAdd: open, showDataTablePage: open, setBusinessContext: function (category) {
+    P.items_v2 = { showEdit: showEdit, showClone: function(id){showEdit(id,true);}, showAdd: open, showDataTablePage: open, generateBarcode: generateBarcode, setBusinessContext: function (category) {
         businessContext = ['restaurant', 'retail', 'service'].includes(category) ? category : null;
         if (bound) { capabilities = readCapabilities(); reset(); if (capabilities.restaurant) loadRestaurantOptions(); }
     } };

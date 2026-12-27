@@ -41,11 +41,13 @@ function showSplash(electron, options = {}) {
   try {
     const { BrowserWindow, screen } = electron;
     const name = brandName(electron.app);
+    const windowIcon = splashIconPath(electron.app);
 
     const win = new BrowserWindow({
       width: 380,
       title: name,
       height: 260,
+      ...(windowIcon ? { icon: windowIcon } : {}),
       frame: false,
       transparent: false,
       /* Shown for the instant before the page paints, so it matches the
@@ -85,7 +87,7 @@ function showSplash(electron, options = {}) {
     }
 
     win.loadURL(
-      "data:text/html;charset=utf-8," + encodeURIComponent(html(name)),
+      "data:text/html;charset=utf-8," + encodeURIComponent(html(name, electron.app)),
     );
     win.once("ready-to-show", () => {
       if (!finished && !win.isDestroyed()) win.show();
@@ -122,10 +124,35 @@ function splashIsOpen() {
   return Boolean(splash && !splash.isDestroyed());
 }
 
+function splashIconPath(app) {
+  try {
+    if (app && brandName(app) !== "Posnic") {
+      const dir = path.join(app.getPath("userData"), "brand");
+      const candidates = process.platform === "win32"
+        ? [path.join(dir, "brand-icon.ico"), path.join(dir, "brand-icon.png"), path.join(dir, "brand-logo.png")]
+        : [path.join(dir, "brand-icon.png"), path.join(dir, "brand-logo.png")];
+      const match = candidates.find((p) => fs.existsSync(p));
+      if (match) return match;
+    }
+    const fallback = path.join(__dirname, "..", "builds", process.platform === "win32" ? "app.ico" : "icon-256.png");
+    return fs.existsSync(fallback) ? fallback : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 /* The mark, inlined - this page is a data: URL and has no origin to resolve a
    file path against. Read once; a missing file just means no mark. */
-function markDataUri() {
+function markDataUri(app) {
   try {
+    if (app && brandName(app) !== "Posnic") {
+      const dir = path.join(app.getPath("userData"), "brand");
+      const brandMark = [path.join(dir, "brand-icon.png"), path.join(dir, "brand-logo.png")]
+        .find((p) => fs.existsSync(p));
+      if (brandMark) {
+        return `data:image/png;base64,${fs.readFileSync(brandMark).toString("base64")}`;
+      }
+    }
     const file = path.join(__dirname, "..", "builds", "icon-256.png");
     if (!fs.existsSync(file)) return null;
     return `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
@@ -169,8 +196,8 @@ function brandName(app) {
     : "Posnic";
 }
 
-function html(name) {
-  const mark = markDataUri();
+function html(name, app) {
+  const mark = markDataUri(app);
   const title = name.replace(
     /[&<>"']/g,
     (c) =>
@@ -215,7 +242,7 @@ function html(name) {
     box-shadow: 0 8px 22px rgba(0,0,0,.22);
   }
   .mark img { width: 100%; height: 100%; display: block; }
-  h1 { font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+  h1 { font-size: ${name.length > 14 ? 18 : 22}px; font-weight: 600; letter-spacing: .01em; max-width: 340px; text-align: center; }
   p  { font-size: 12px; opacity: .72; margin-top: -8px; }
   .bar {
     width: 190px; height: 3px; border-radius: 3px;

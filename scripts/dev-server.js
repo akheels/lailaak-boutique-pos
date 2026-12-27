@@ -25,6 +25,7 @@
  */
 
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
@@ -108,26 +109,115 @@ function ensureSecrets() {
  * The API serves files, not sources. Without a build there is nothing at
  * /public and the browser gets a 404 that explains nothing.
  */
-function ensureBuilt() {
-  const built = path.join(ROOT, 'frontend', 'public', 'login.html');
-  if (fs.existsSync(built)) return say('frontend is built');
-
-  say('frontend is not built yet - building (this takes about ten seconds)');
-  const r = spawnSync('npx', ['gulp', 'build'], {
-    cwd: path.join(ROOT, 'frontend'),
+function runNpm(args, cwd) {
+  const npmCli = process.env.npm_execpath;
+  if (npmCli && fs.existsSync(npmCli)) {
+    return spawnSync(process.execPath, [npmCli, ...args], {
+      cwd,
+      stdio: 'inherit',
+      shell: false,
+    });
+  }
+  return spawnSync('npm', args, {
+    cwd,
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
+}
+
+function ensureBuilt() {
+  const frontendDir = path.join(ROOT, 'frontend');
+  const built = path.join(frontendDir, 'public', 'login.html');
+  if (fs.existsSync(built)) return say('frontend is built');
+
+  if (!fs.existsSync(path.join(frontendDir, 'node_modules', 'gulp'))) {
+    say('frontend dependencies are missing - installing (npm ci)...');
+    const installResult = runNpm(['ci'], frontendDir);
+    if (installResult.status !== 0) {
+      die('could not install frontend dependencies',
+        'Run it directly to see why:  cd frontend && npm ci');
+    }
+  }
+
+  say('frontend is not built yet - building (this takes about ten seconds)');
+  const r = runNpm(['run', 'build:assets'], frontendDir);
   if (r.status !== 0 || !fs.existsSync(built)) {
     die('the frontend build did not produce frontend/public/login.html',
-      'Run it directly to see why:  cd frontend && npx gulp build');
+      'Run it directly to see why:  cd frontend && npm run build:assets');
   }
   say('frontend built');
 }
 
 /* --------------------------------------------------------------- 3 mongo --- */
 
-async function ensureMongo() {
+function readEnvMongoUri() {
+  const envFile = path.join(API, '.env');
+  let text = '';
+  try {
+    text = fs.readFileSync(envFile, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return '';
+    throw err;
+  }
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('MONGODB_URI=')) {
+      return line.slice('MONGODB_URI='.length).trim().replace(/^['"]|['"]$/g, '');
+    }
+  }
+  return '';
+}
+
+function parseMongoEndpoint(uri) {
+  if (!uri || /^mongodb\+srv:\/\//i.test(uri)) return null;
+  try {
+    const normalized = uri.replace(/^mongodb:\/\//i, 'http://');
+    const firstHostUri = normalized.split(',')[0];
+    const parsed = new URL(firstHostUri);
+    return {
+      host: parsed.hostname || '127.0.0.1',
+      port: Number(parsed.port) || 27017,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function isTcpPortOpen(host, port, timeoutMs = 1000) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    const done = (ok) => {
+      socket.removeAllListeners();
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
+async function ensureMongo(configuredUri) {
+  if (configuredUri) {
+    if (/^mongodb\+srv:\/\//i.test(configuredUri)) {
+      say('using configured MongoDB SRV URI');
+      return { mongo: null, mongoUri: configuredUri };
+    }
+    const endpoint = parseMongoEndpoint(configuredUri);
+    if (endpoint && await isTcpPortOpen(endpoint.host, endpoint.port)) {
+      say(`using existing MongoDB on ${endpoint.host}:${endpoint.port}`);
+      return { mongo: null, mongoUri: configuredUri };
+    }
+    if (endpoint && endpoint.port !== MONGO_PORT) {
+      die(
+        `configured MONGODB_URI (${endpoint.host}:${endpoint.port}) is not reachable`,
+        `Start MongoDB on port ${endpoint.port}, or remove MONGODB_URI from api/.env to use the managed local database on port ${MONGO_PORT}.`
+      );
+    }
+  }
+
   let MongoDBManager;
   try {
     MongoDBManager = require(path.join(ROOT, 'src', 'mongodb-manager.js'));
@@ -145,12 +235,15 @@ async function ensureMongo() {
       + 'about 1 GB. If it keeps failing, say so in an issue with this message.');
   }
   say(`mongod listening on ${MONGO_PORT}`);
-  return mongo;
+  return {
+    mongo,
+    mongoUri: configuredUri || `mongodb://127.0.0.1:${MONGO_PORT}/PosnicPro`,
+  };
 }
 
 /* ----------------------------------------------------------------- 4 api --- */
 
-function startApi() {
+function startApi(mongoUri) {
   const child = spawn(process.execPath, ['server.js'], {
     cwd: API,
     stdio: 'inherit',
@@ -158,8 +251,7 @@ function startApi() {
       ...process.env,
       PORT: String(PORT),
       POSNIC_MONGO_PORT: String(MONGO_PORT),
-      MONGODB_URI: process.env.MONGODB_URI
-        || `mongodb://127.0.0.1:${MONGO_PORT}/PosnicPro`,
+      MONGODB_URI: mongoUri || `mongodb://127.0.0.1:${MONGO_PORT}/PosnicPro`,
       NODE_ENV: process.env.NODE_ENV || 'development',
     },
   });
@@ -182,10 +274,24 @@ function startApi() {
   ensureBuilt();
 
   step('Database');
-  const mongo = await ensureMongo();
+  const configuredMongoUri = process.env.MONGODB_URI || readEnvMongoUri();
+  const { mongo, mongoUri } = await ensureMongo(configuredMongoUri);
 
   step('API');
-  const api = startApi();
+  const api = startApi(mongoUri);
+
+  let wirelessScanner = null;
+  let wirelessStatus = null;
+  try {
+    const { WirelessScannerService } = require(path.join(ROOT, 'src', 'wireless-scanner.js'));
+    wirelessScanner = new WirelessScannerService({
+      dataDir: path.join(ROOT, '.wireless-scanner'),
+      port: Number(process.env.POSNIC_SCANNER_PORT) || 3445,
+    });
+    wirelessStatus = await wirelessScanner.start();
+  } catch (e) {
+    say(`wireless scanner unavailable: ${e.message}`);
+  }
 
   /* Printed after a beat so it lands under the API's own startup noise rather
      than scrolling away above it. */
@@ -193,6 +299,9 @@ function startApi() {
     console.log('');
     console.log('  ────────────────────────────────────────────────');
     console.log(`   Posnic is at  http://localhost:${PORT}/public/login.html`);
+    if (wirelessStatus && wirelessStatus.running) {
+      console.log(`   iPhone scanner at  ${wirelessStatus.scannerUrl}`);
+    }
     console.log('  ────────────────────────────────────────────────');
     console.log('');
     console.log('  First run walks you through setup. Ctrl+C to stop.');
@@ -204,7 +313,12 @@ function startApi() {
   const stop = async () => {
     console.log('\n  stopping...');
     try { api.kill(); } catch (e) { /* already gone */ }
-    try { await mongo.stop(); } catch (e) { /* already gone */ }
+    if (wirelessScanner) {
+      try { await wirelessScanner.stop(); } catch (e) { /* already gone */ }
+    }
+    if (mongo) {
+      try { await mongo.stop(); } catch (e) { /* already gone */ }
+    }
     process.exit(0);
   };
   process.on('SIGINT', stop);

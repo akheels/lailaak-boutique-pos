@@ -164,7 +164,25 @@
                 input.id = 'iv2-variant-' + i + '-' + spec[0]; lab.htmlFor = input.id; lab.textContent = spec[1]; input.dataset.field = spec[0]; input.type = spec[2];
                 if (spec[2] === 'number') { input.min = '0'; input.step = 'any'; }
                 if (spec[0] === 'discount_percentage') input.max = '100';
-                input.value = row[spec[0]] || ''; wrap.append(lab, input); grid.appendChild(wrap);
+                input.value = row[spec[0]] || '';
+                if (spec[0] === 'barcode_id') {
+                    var barcodeRow = document.createElement('div'); barcodeRow.className = 'iv2-barcode-row';
+                    var genBtn = button(label('lang_iv2_generate', 'Generate'), function () {
+                        if (!P.items_v2 || !P.items_v2.generateBarcode) return;
+                        var prev = input.value;
+                        var next = P.items_v2.generateBarcode();
+                        while (next === prev) next = P.items_v2.generateBarcode();
+                        input.value = next;
+                        notify();
+                        input.focus();
+                    });
+                    genBtn.id = 'iv2-variant-' + i + '-generate-barcode';
+                    barcodeRow.append(input, genBtn);
+                    wrap.append(lab, barcodeRow);
+                } else {
+                    wrap.append(lab, input);
+                }
+                grid.appendChild(wrap);
             });
             var unitWrap=document.createElement('div'), unitLabel=document.createElement('label'), unitPick=el('unit').cloneNode(true);
             unitPick.id='iv2-variant-'+i+'-unit';unitPick.dataset.field='unit_id';unitPick.disabled=false;unitPick.value=row.unit_id||val('unit');unitLabel.htmlFor=unitPick.id;unitLabel.textContent=label('lang_item_units','Item Units');unitWrap.append(unitLabel,unitPick);grid.appendChild(unitWrap);
@@ -277,7 +295,7 @@
         el('service-unit').parentElement.hidden=kind!=='service'; el('variants').hidden=kind==='service'; el('variant-editor').hidden=!isFamily();
         ['food-extra','tax-extra','variants'].forEach(function(id){el(id).querySelectorAll('input,select,textarea,button').forEach(function(input){input.disabled=el(id).hidden;});});
         ['reorder','purchase-unit','pack-size','weight'].forEach(function(id){el(id).closest(id==='weight'?'label':'div').hidden=kind==='service';});
-        ['plu','sku','barcode','gtin','alt-barcodes','same-sku'].forEach(function(id){el(id).disabled=isFamily();});
+        ['plu','sku','barcode','generate-barcode','gtin','alt-barcodes','same-sku'].forEach(function(id){if(el(id))el(id).disabled=isFamily();});
         el('variant-editor').querySelectorAll('input,select,button').forEach(function(input){input.disabled=!isFamily();});
         el('weight').closest('label').hidden=!caps.weight || kind==='service';
         el('weight').disabled=!caps.weight || kind==='service';

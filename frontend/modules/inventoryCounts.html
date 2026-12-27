@@ -1,7 +1,10 @@
 <div class="vertical-layout page_loader" id="inventorycounts" style="display:none">
     <div id="containerbar"><div class="breadcrumbbar crumbbar_padding">
         <div class="count-title-row">
-            <h4 class="page-title mb-0"><lang class="lang_stock_counts">Stock Counts</lang></h4>
+            <div style="display:flex;align-items:center;gap:8px">
+                <button type="button" id="la_sidebar_toggle_btn" class="btn btn-sm btn-outline-secondary" title="Show / hide side menu" data-t-title="lang_show_hide_side_menu" onclick="PosnicPro.locationAudit.toggleSidebar();" style="padding:3px 8px;line-height:1.2"><i class="feather icon-sidebar" aria-hidden="true"></i></button>
+                <h4 class="page-title mb-0"><lang class="lang_stock_counts">Stock Counts</lang></h4>
+            </div>
             <div class="count-actions">
 <button class="btn btn-primary-rgba" data-module="item" data-access="write" onclick="PosnicPro.items.openBulkStock();"><lang class="lang_bulk_stock_update">Bulk stock update</lang></button>
 <button id="count-overview-refresh" class="btn btn-primary-rgba" onclick="PosnicPro.inventorycounts.load();"><i class="feather icon-refresh-cw" aria-hidden="true"></i> <lang class="lang_wf_refresh">Refresh</lang></button>
@@ -12,8 +15,12 @@
 <button class="count-tab" data-count-view="audit" data-module="item" data-access="write" onclick="PosnicPro.inventorycounts.navigate('audit');"><i class="feather icon-clipboard" aria-hidden="true"></i> <lang class="lang_start_stock_audit">Start stock audit</lang></button>
 <button class="count-tab" data-count-view="damage" data-module="item" data-access="read" onclick="PosnicPro.inventorycounts.navigate('damage');"><i class="feather icon-alert-triangle" aria-hidden="true"></i> <lang class="lang_spoilage_damage">Spoilage / damage</lang></button>
 <a class="count-tab" data-count-view="logs" href="#/stocklogs" onclick="PosnicPro.inventorycounts.navigate('logs');return false;"><lang class="lang_inventory_logs">Inventory logs</lang></a>
-<a class="count-tab" data-count-view="lowstock" href="#/lowstockitems" onclick="PosnicPro.inventorycounts.navigate('lowstock');return false;"><lang class="lang_low_stock_list">Low stock list</lang></a></nav></div></div>
-    <div class="contentbar stock-count-content"><div class="row"><div class="col-lg-12"><div class="card m-b-30 count-workspace"><div class="card-body"><h5><i class="feather icon-clipboard" aria-hidden="true"></i> <lang class="lang_saved_count_worksheets">Saved count worksheets</lang></h5><p class="text-muted"><lang class="lang_start_recount_to_review_and_apply_actual_s">Start recount to review and apply actual stock quantities. Completed adjustments appear in Inventory logs; saved draft worksheets appear below.</lang></p><div id="inventory_counts_list" class="text-muted"><lang class="lang_loading_stock_counts">Loading stock counts…</lang></div><div id="inventory_count_detail" class="mt-4" style="display:none"></div></div></div></div></div></div>
+<a class="count-tab" data-count-view="lowstock" href="#/lowstockitems" onclick="PosnicPro.inventorycounts.navigate('lowstock');return false;"><lang class="lang_low_stock_list">Low stock list</lang></a>
+<button class="count-tab" data-count-view="locations" data-module="item" data-access="read" data-search-aliases="location tree|room|section|shelf|bin|box|barcode labels" onclick="PosnicPro.locationAudit.openView('locations');"><i class="feather icon-map-pin" aria-hidden="true"></i> <lang class="lang_locations">Locations</lang></button>
+<button class="count-tab" data-count-view="stockin" data-module="item" data-access="write" data-search-aliases="fast stock in|put away|assign shelf|assign location" onclick="PosnicPro.locationAudit.openView('stockin');"><i class="feather icon-plus-square" aria-hidden="true"></i> <lang class="lang_fast_stock_in">Stock-In</lang></button>
+<button class="count-tab" data-count-view="locaudit" data-module="item" data-access="write" data-search-aliases="location audit|barcode audit|stock take|cycle count|blind count" onclick="PosnicPro.locationAudit.openView('audit');"><i class="feather icon-maximize" aria-hidden="true"></i> <lang class="lang_location_audit">Location Audit</lang></button>
+<button class="count-tab" data-count-view="lochistory" data-module="item" data-access="read" data-search-aliases="audit history|audit reports|missing products|misplaced" onclick="PosnicPro.locationAudit.openView('history');"><i class="feather icon-archive" aria-hidden="true"></i> <lang class="lang_audit_history">Audit History</lang></button></nav></div></div>
+    <div class="contentbar stock-count-content"><div id="location_audit_host" style="display:none"></div><div class="row"><div class="col-lg-12"><div class="card m-b-30 count-workspace"><div class="card-body"><h5><i class="feather icon-clipboard" aria-hidden="true"></i> <lang class="lang_saved_count_worksheets">Saved count worksheets</lang></h5><p class="text-muted"><lang class="lang_start_recount_to_review_and_apply_actual_s">Start recount to review and apply actual stock quantities. Completed adjustments appear in Inventory logs; saved draft worksheets appear below.</lang></p><div id="inventory_counts_list" class="text-muted"><lang class="lang_loading_stock_counts">Loading stock counts…</lang></div><div id="inventory_count_detail" class="mt-4" style="display:none"></div></div></div></div></div></div>
 </div>
 
 <style>
@@ -171,4 +178,54 @@
 <style>
 #spoilage_panel #sp_list table { min-width:0; }
 #spoilage_panel #sp_list th,#spoilage_panel #sp_list td { min-width:0; padding:12px; }
+</style>
+<style id="location-audit-styles">
+#location_audit_host .loc-card { background:var(--theme-card-bg,#fff); border:1px solid var(--theme-border-color,#e4e9f0); border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+#location_audit_host .loc-tree-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-bottom:1px solid var(--theme-border-color,#f0f3f7); }
+#location_audit_host .loc-tree-row:hover { background:rgba(9,104,203,0.04); }
+#location_audit_host .loc-tree-row.match { background:rgba(255,215,0,0.12); }
+#location_audit_host .loc-badge { display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:600; background:#edf3ff; color:#2459a6; margin-inline-start:6px; }
+#location_audit_host .loc-badge.sealed { background:#fff1e4; color:#9b5310; }
+#location_audit_host .loc-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:16px; }
+#location_audit_host .loc-kpi { border:1px solid var(--theme-border-color,#e4e9f0); border-radius:10px; padding:12px 14px; background:var(--theme-card-bg,#fff); }
+#location_audit_host .loc-kpi small { display:block; color:#69758a; font-size:11px; text-transform:uppercase; }
+#location_audit_host .loc-kpi strong { display:block; font-size:20px; margin-top:2px; }
+#location_audit_host .loc-scan-input { font-size:20px; height:52px; border:2px solid #0968cb; font-family:monospace; }
+#location_audit_host .loc-blind-banner { background:#0f172a; color:#fff; border-radius:12px; padding:24px; text-align:center; margin-bottom:16px; }
+#location_audit_host .loc-blind-banner .big { font-size:28px; font-weight:700; margin:6px 0; }
+#location_audit_host .loc-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:13px; margin-bottom:12px; padding:8px 12px; border-radius:8px; background:rgba(9,104,203,0.05); }
+#location_audit_host .loc-breadcrumb button { border:0; background:transparent; color:#0968cb; font-weight:600; padding:2px 6px; border-radius:4px; cursor:pointer; }
+#location_audit_host .loc-breadcrumb button:hover { background:rgba(9,104,203,0.1); }
+#location_audit_host .loc-box-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+#location_audit_host .loc-box { border:1px solid var(--theme-border-color,#dce3ec); border-radius:12px; padding:14px; background:var(--theme-card-bg,#fff); display:flex; flex-direction:column; gap:8px; transition:border-color .15s,box-shadow .15s; cursor:pointer; }
+#location_audit_host .loc-box:hover { border-color:#0968cb; box-shadow:0 4px 14px rgba(9,104,203,0.08); }
+#location_audit_host .loc-box.is-empty { border-style:dashed; background:rgba(105,117,138,0.03); }
+#location_audit_host .loc-box.is-sealed { border-color:#e09a52; background:rgba(255,241,228,0.35); }
+#location_audit_host .loc-box-head { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+#location_audit_host .loc-box-name { font-weight:700; font-size:15px; line-height:1.25; overflow-wrap:anywhere; }
+#location_audit_host .loc-box-meta { font-size:12px; color:#69758a; display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+#location_audit_host .loc-box-stats { display:flex; justify-content:space-between; align-items:center; font-size:12px; padding-top:6px; border-top:1px solid var(--theme-border-color,#eef1f6); }
+#location_audit_host .loc-box-actions { display:flex; flex-wrap:wrap; gap:4px; margin-top:2px; }
+#location_audit_host .loc-box-actions .btn { padding:2px 7px; font-size:11px; }
+#location_audit_host .loc-box-add { border:2px dashed #b9cfee; border-radius:12px; padding:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:#0968cb; font-weight:600; background:transparent; cursor:pointer; min-height:132px; }
+#location_audit_host .loc-box-add:hover { background:rgba(9,104,203,0.05); border-color:#0968cb; }
+#location_audit_host .loc-canvas-wrap { overflow:auto; border:1px solid var(--theme-border-color,#d4dce6); border-radius:12px; background-color:#f8fafc; background-image:radial-gradient(#cbd5e1 1px,transparent 1px); background-size:20px 20px; position:relative; }
+#location_audit_host .loc-canvas { position:relative; min-width:960px; min-height:520px; }
+#location_audit_host .loc-block { position:absolute; border:2px solid #3b82f6; border-radius:10px; background:var(--theme-card-bg,#fff); box-shadow:0 2px 8px rgba(15,23,42,0.08); padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between; user-select:none; touch-action:none; cursor:grab; transition:box-shadow .12s; }
+#location_audit_host .loc-block:hover { box-shadow:0 6px 18px rgba(9,104,203,0.16); z-index:4; }
+#location_audit_host .loc-block.dragging { cursor:grabbing; opacity:.92; box-shadow:0 10px 28px rgba(9,104,203,0.28); z-index:10; }
+#location_audit_host .loc-block.is-empty { border-style:dashed; border-color:#94a3b8; background:rgba(255,255,255,0.75); }
+#location_audit_host .loc-block.is-sealed { border-color:#d97706; background:#fff7ed; }
+#location_audit_host .loc-block.type-room { border-color:#1d4ed8; background:#eff6ff; }
+#location_audit_host .loc-block.type-section { border-color:#0f766e; background:#f0fdfa; }
+#location_audit_host .loc-block.type-shelf { border-color:#7c3aed; background:#f5f3ff; }
+#location_audit_host .loc-block-title { font-weight:700; font-size:13px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#location_audit_host .loc-block-foot { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#475569; gap:4px; }
+#location_audit_host .loc-block-tools { display:flex; gap:3px; flex-wrap:wrap; margin-top:4px; }
+#location_audit_host .loc-block-tools button { border:1px solid rgba(0,0,0,0.12); background:rgba(255,255,255,0.9); border-radius:4px; padding:1px 5px; font-size:10px; cursor:pointer; }
+@media (max-width: 991px) {
+  #location_audit_host .loc-card { padding:12px; }
+  #location_audit_host .loc-canvas { min-width:640px; min-height:420px; }
+  #location_audit_host .loc-box-grid { grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
+}
 </style>

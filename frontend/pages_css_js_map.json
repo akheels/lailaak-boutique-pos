@@ -34,6 +34,7 @@
             "static/style/plugins/sweet-alert2/sweetalert2.min.css",
             "static/pages/lock-screen.css",
             "static/style/css/record-workspace.css",
+            "static/style/css/mobile-responsive.css",
             "static/style/css/rtl.css"
         ],
         "js": [
@@ -128,6 +129,7 @@
             "static/script/js/modules/js/items_v2.js",
             "static/script/js/modules/js/lowstock.js",
             "static/script/js/modules/js/inventory_counts.js",
+            "static/script/js/modules/js/location_audit.js",
             "static/script/js/modules/js/receiving_add.js",
             "static/script/js/modules/js/receiving_view.js",
             "static/script/js/modules/js/weight-bridge.js",
@@ -190,7 +192,8 @@
             "static/script/js/core/kitchen-call.js",
             "static/script/js/core/online-order-watch.js",
             "static/script/js/core/request-dock.js",
-            "static/script/js/core/record-workspace.js"
+            "static/script/js/core/record-workspace.js",
+            "static/script/js/core/live-tunnel.js"
         ]
     },
     "login": {
@@ -228,6 +231,7 @@
             "static/style/css/icons.min.css",
             "static/style/css/modules/font.css",
             "static/style/scss/style.scss",
+            "static/style/css/mobile-responsive.css",
             "static/style/css/rtl.css"
         ]
     },

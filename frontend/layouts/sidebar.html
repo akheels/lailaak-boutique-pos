@@ -633,3 +633,64 @@
     </div>
     <!-- End Sidebar -->
 </div>
+<button type="button" id="posnic_menu_detail_toggle" title="Hide / Show side panel" data-t-title="lang_hide_show_side_panel" aria-label="Hide or show side panel" data-t-aria-label="lang_hide_or_show_side_panel">‹</button>
+<style>
+#posnic_menu_detail_toggle {
+  position: fixed;
+  top: 72px;
+  left: 280px;
+  z-index: 1055;
+  width: 22px;
+  height: 44px;
+  border: 1px solid #cbd5e1;
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  background: #fff;
+  color: #1e3a8a;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-shadow: 2px 0 8px rgba(15, 23, 42, 0.12);
+  cursor: pointer;
+  transition: left .25s ease, background .15s ease;
+}
+#posnic_menu_detail_toggle:hover { background: #eff6ff; color: #0968cb; }
+body.posnic-menu-detail-hidden .vertical-menu-detail { display: none !important; }
+body.posnic-menu-detail-hidden .leftbar,
+body.posnic-menu-detail-hidden .sidebar { width: 60px !important; min-width: 60px !important; }
+body.posnic-menu-detail-hidden .rightbar { margin-left: 60px !important; }
+body.posnic-menu-detail-hidden .footerbar { left: 60px !important; }
+body.posnic-menu-detail-hidden #posnic_menu_detail_toggle { left: 60px; }
+</style>
+<script>
+(function () {
+  var btn = document.getElementById('posnic_menu_detail_toggle');
+  if (!btn) return;
+  function sync() {
+    var hidden = document.body.classList.contains('posnic-menu-detail-hidden');
+    btn.textContent = hidden ? '›' : '‹';
+    btn.title = hidden ? 'Show side menu' : 'Hide side menu';
+  }
+  btn.addEventListener('click', function () {
+    document.body.classList.toggle('posnic-menu-detail-hidden');
+    sync();
+  });
+  // Clicking any submenu item on a narrow screen tucks the white panel away automatically
+  document.addEventListener('click', function (e) {
+    if (window.innerWidth < 1100 && e.target.closest && e.target.closest('.vertical-menu-detail a')) {
+      document.body.classList.add('posnic-menu-detail-hidden');
+      sync();
+    }
+    // Clicking an icon in the blue rail shows the submenu panel again
+    if (e.target.closest && e.target.closest('.vertical-menu-icon .nav-link')) {
+      document.body.classList.remove('posnic-menu-detail-hidden');
+      sync();
+    }
+  });
+  sync();
+})();
+</script>

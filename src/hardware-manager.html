@@ -926,6 +926,102 @@
                     ✓ No setup needed. A USB scanner acts as a keyboard - plug it in and it works.
                 </div>
 
+                <section id="wirelessScannerPanel" class="hw-panel" style="margin-top:20px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
+                        <div>
+                            <h3 style="margin:0 0 4px 0;">📱 Wireless Phone Scanner (iPhone / Camera)</h3>
+                            <p style="margin:0;color:#555;font-size:13px;">
+                                Scan barcodes with an iPhone or phone camera on the same Wi-Fi and type them into whichever POS box is focused.
+                            </p>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                            <span id="wsStatusBadge" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155;">Checking...</span>
+                            <span id="wsConnectedCount" style="font-size:12px;color:#475569;font-weight:600;">0 phones connected</span>
+                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;margin:0;">
+                                <input type="checkbox" id="wsEnableToggle" checked>
+                                Enabled
+                            </label>
+                            <button type="button" id="wsPauseBtn" class="btn" style="padding:6px 12px;font-size:12px;">Pause typing</button>
+                        </div>
+                    </div>
+
+                    <div id="wsErrorBox" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;"></div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;align-items:start;">
+                        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;text-align:center;">
+                            <div style="font-size:12px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;">
+                                Pair Phone Camera
+                            </div>
+                            <div style="margin-bottom:10px;">
+                                <select id="wsInterfaceSelect" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;"></select>
+                            </div>
+                            <div style="display:flex;justify-content:center;align-items:center;min-height:190px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px;">
+                                <img id="wsQrImg" alt="Wireless Scanner QR Code" style="width:180px;height:180px;display:none;">
+                                <div id="wsQrPlaceholder" style="color:#64748b;font-size:13px;">Scanner server is stopped</div>
+                            </div>
+                            <div style="display:flex;gap:6px;align-items:center;">
+                                <input type="text" id="wsScannerUrlInput" readonly value=""
+                                    style="flex:1;min-width:0;padding:8px 10px;font-family:monospace;font-size:12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+                                <button type="button" id="wsCopyUrlBtn" class="btn" style="padding:8px 12px;font-size:12px;">Copy</button>
+                            </div>
+                            <div style="margin-top:8px;font-size:12px;color:#475569;text-align:left;line-height:1.5;">
+                                Open this URL on iPhone Safari (accept the one-time local HTTPS certificate prompt so camera permission is allowed).
+                                <div id="wsPanelUrlWrap" style="margin-top:4px;font-family:monospace;font-size:11px;color:#64748b;"></div>
+                            </div>
+                        </div>
+
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;">
+                                <div style="font-size:12px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px;">
+                                    Keyboard Output Settings
+                                </div>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                                    <div>
+                                        <label for="wsKeystrokeSuffix" style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px;">After scan key</label>
+                                        <select id="wsKeystrokeSuffix" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;">
+                                            <option value="enter">Enter (Return)</option>
+                                            <option value="tab">Tab</option>
+                                            <option value="none">None</option>
+                                        </select>
+                                    </div>
+                                    <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+                                        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#334155;cursor:pointer;margin:0;">
+                                            <input type="checkbox" id="wsStripNewlines" checked>
+                                            Strip newlines
+                                        </label>
+                                    </div>
+                                </div>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+                                    <div>
+                                        <label for="wsPrefixInput" style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px;">Prefix</label>
+                                        <input type="text" id="wsPrefixInput" maxlength="64" placeholder="Optional"
+                                            style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-family:monospace;">
+                                    </div>
+                                    <div>
+                                        <label for="wsSuffixInput" style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px;">Suffix</label>
+                                        <input type="text" id="wsSuffixInput" maxlength="64" placeholder="Optional"
+                                            style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-family:monospace;">
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                                    <button type="button" id="wsSaveSettingsBtn" class="btn btn-primary" style="padding:8px 14px;font-size:13px;">Save settings</button>
+                                    <button type="button" id="wsTestTypeBtn" class="btn" style="padding:8px 14px;font-size:13px;">Test type (3s delay)</button>
+                                </div>
+                            </div>
+
+                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-size:12px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:.04em;">Recent Phone Scans</span>
+                                    <button type="button" id="wsClearHistoryBtn" class="btn" style="padding:4px 10px;font-size:11px;">Clear</button>
+                                </div>
+                                <div id="wsHistoryList" style="max-height:180px;overflow-y:auto;font-size:13px;color:#475569;">
+                                    No phone scans yet.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <div class="card" style="margin-top:20px;">
                     <h3 style="margin-top:0;">Test your scanner</h3>
                     <p style="color:#555;font-size:14px;margin-bottom:14px;">
@@ -4314,6 +4410,294 @@
                     });
                 });
             }
+        })();
+
+        (function wirelessScannerUi() {
+            const api = window.electronAPI && window.electronAPI.wirelessScanner;
+            const at = (id) => document.getElementById(id);
+            const panel = at('wirelessScannerPanel');
+            if (!panel) return;
+
+            function esc(s) {
+                return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+
+            let currentStatus = null;
+            let countdownTimer = null;
+            let autoStartTried = false;
+
+            function renderState(status) {
+                if (!status) return;
+                currentStatus = status;
+
+                const badge = at('wsStatusBadge');
+                const enableToggle = at('wsEnableToggle');
+                const pauseBtn = at('wsPauseBtn');
+                const connCount = at('wsConnectedCount');
+                const errorBox = at('wsErrorBox');
+                const ifaceSelect = at('wsInterfaceSelect');
+                const qrImg = at('wsQrImg');
+                const qrPlaceholder = at('wsQrPlaceholder');
+                const urlInput = at('wsScannerUrlInput');
+                const panelUrlWrap = at('wsPanelUrlWrap');
+                const suffixSelect = at('wsKeystrokeSuffix');
+                const prefixInput = at('wsPrefixInput');
+                const suffixInput = at('wsSuffixInput');
+                const stripCheck = at('wsStripNewlines');
+                const historyList = at('wsHistoryList');
+
+                const settings = status.settings || {};
+                const paused = !!settings.paused;
+                const running = !!status.running;
+
+                if (badge) {
+                    if (!running) {
+                        badge.textContent = status.unavailable ? 'Unavailable' : 'Stopped';
+                        badge.style.background = '#e2e8f0';
+                        badge.style.color = '#334155';
+                    } else if (paused) {
+                        badge.textContent = 'Paused';
+                        badge.style.background = '#fef3c7';
+                        badge.style.color = '#92400e';
+                    } else {
+                        badge.textContent = 'Running';
+                        badge.style.background = '#dcfce7';
+                        badge.style.color = '#166534';
+                    }
+                }
+
+                if (enableToggle) enableToggle.checked = settings.enabled !== false;
+                if (pauseBtn) {
+                    pauseBtn.textContent = paused ? 'Resume typing' : 'Pause typing';
+                    pauseBtn.disabled = !running;
+                }
+
+                const scanners = status.connections && typeof status.connections.scanners === 'number'
+                    ? status.connections.scanners
+                    : 0;
+                if (connCount) {
+                    connCount.textContent = scanners === 1 ? '1 phone connected' : scanners + ' phones connected';
+                }
+
+                const errText = status.error || (!status.wedgeReady && status.wedgeError ? status.wedgeError : '');
+                if (errorBox) {
+                    if (errText) {
+                        errorBox.style.display = 'block';
+                        errorBox.textContent = errText;
+                    } else {
+                        errorBox.style.display = 'none';
+                        errorBox.textContent = '';
+                    }
+                }
+
+                if (Array.isArray(status.interfaces) && ifaceSelect) {
+                    const prev = ifaceSelect.value;
+                    ifaceSelect.innerHTML = status.interfaces.map((i) =>
+                        '<option value="' + esc(i.address) + '">' + esc(i.name + ' (' + i.address + ')') + '</option>'
+                    ).join('');
+                    const targetIp = status.selectedIp || prev || status.primaryIp;
+                    if (targetIp && status.interfaces.some((i) => i.address === targetIp)) {
+                        ifaceSelect.value = targetIp;
+                    }
+                }
+
+                if (qrImg && qrPlaceholder) {
+                    if (running && status.qrDataUrl) {
+                        qrImg.src = status.qrDataUrl;
+                        qrImg.style.display = 'block';
+                        qrPlaceholder.style.display = 'none';
+                    } else {
+                        qrImg.style.display = 'none';
+                        qrPlaceholder.style.display = 'block';
+                        qrPlaceholder.textContent = running ? 'Generating QR code...' : 'Turn on Enabled to start the wireless scanner server.';
+                    }
+                }
+
+                if (urlInput) urlInput.value = running && status.scannerUrl ? status.scannerUrl : '';
+                if (panelUrlWrap) {
+                    panelUrlWrap.textContent = running && status.panelUrl ? 'Standalone panel: ' + status.panelUrl : '';
+                }
+
+                if (suffixSelect && document.activeElement !== suffixSelect && settings.keystrokeSuffix) {
+                    suffixSelect.value = settings.keystrokeSuffix;
+                }
+                if (prefixInput && document.activeElement !== prefixInput && typeof settings.prefix === 'string') {
+                    prefixInput.value = settings.prefix;
+                }
+                if (suffixInput && document.activeElement !== suffixInput && typeof settings.suffix === 'string') {
+                    suffixInput.value = settings.suffix;
+                }
+                if (stripCheck && document.activeElement !== stripCheck && typeof settings.stripNewlines === 'boolean') {
+                    stripCheck.checked = settings.stripNewlines;
+                }
+
+                if (historyList) {
+                    const items = Array.isArray(status.history) ? status.history : [];
+                    if (!items.length) {
+                        historyList.innerHTML = '<div style="color:#64748b;">No phone scans yet.</div>';
+                    } else {
+                        historyList.innerHTML = '';
+                        items.slice(0, 20).forEach((entry) => {
+                            const row = document.createElement('div');
+                            row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e2e8f0;';
+
+                            const info = document.createElement('div');
+                            info.style.cssText = 'min-width:0;flex:1;';
+                            const codeEl = document.createElement('div');
+                            codeEl.style.cssText = 'font-family:monospace;font-weight:700;color:#0f172a;word-break:break-all;';
+                            codeEl.textContent = entry.text || '';
+
+                            const metaEl = document.createElement('div');
+                            metaEl.style.cssText = 'font-size:11px;color:#64748b;';
+                            metaEl.textContent = (entry.format || 'Scan') + ' \u00b7 ' + (entry.status || '');
+                            info.append(codeEl, metaEl);
+
+                            const retypeBtn = document.createElement('button');
+                            retypeBtn.type = 'button';
+                            retypeBtn.className = 'btn';
+                            retypeBtn.style.cssText = 'padding:4px 8px;font-size:11px;flex-shrink:0;';
+                            retypeBtn.textContent = 'Re-type';
+                            retypeBtn.addEventListener('click', () => {
+                                if (api && entry.text) api.retype(entry.text, entry.format);
+                            });
+
+                            row.append(info, retypeBtn);
+                            historyList.append(row);
+                        });
+                    }
+                }
+            }
+
+            async function refreshStatus(selectedIp) {
+                if (!api) {
+                    renderState({
+                        running: false,
+                        unavailable: true,
+                        error: 'Wireless scanner IPC bridge is unavailable.',
+                        settings: { enabled: false },
+                        interfaces: [],
+                        history: [],
+                    });
+                    return;
+                }
+                try {
+                    let status = await api.getStatus(selectedIp);
+                    if (!autoStartTried && status && !status.running && !status.unavailable && status.settings && status.settings.enabled !== false) {
+                        autoStartTried = true;
+                        status = await api.setEnabled(true);
+                    }
+                    renderState(status);
+                } catch (err) {
+                    renderState({
+                        running: false,
+                        unavailable: true,
+                        error: err && err.message ? err.message : 'Failed to load wireless scanner status.',
+                        settings: { enabled: false },
+                        interfaces: [],
+                        history: [],
+                    });
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                if (!api) {
+                    refreshStatus();
+                    return;
+                }
+
+                at('wsEnableToggle')?.addEventListener('change', async (e) => {
+                    const status = await api.setEnabled(!!e.target.checked);
+                    renderState(status);
+                });
+
+                at('wsPauseBtn')?.addEventListener('click', async () => {
+                    const nextPaused = !(currentStatus && currentStatus.settings && currentStatus.settings.paused);
+                    await api.updateSettings({ paused: nextPaused });
+                    await refreshStatus(at('wsInterfaceSelect')?.value);
+                });
+
+                at('wsInterfaceSelect')?.addEventListener('change', (e) => {
+                    refreshStatus(e.target.value);
+                });
+
+                at('wsCopyUrlBtn')?.addEventListener('click', async () => {
+                    const btn = at('wsCopyUrlBtn');
+                    const url = at('wsScannerUrlInput')?.value || '';
+                    if (!url) return;
+                    try {
+                        await navigator.clipboard.writeText(url);
+                        if (btn) {
+                            const orig = btn.textContent;
+                            btn.textContent = 'Copied!';
+                            setTimeout(() => { btn.textContent = orig; }, 1500);
+                        }
+                    } catch {
+                        at('wsScannerUrlInput')?.select();
+                    }
+                });
+
+                at('wsSaveSettingsBtn')?.addEventListener('click', async () => {
+                    const btn = at('wsSaveSettingsBtn');
+                    await api.updateSettings({
+                        keystrokeSuffix: at('wsKeystrokeSuffix')?.value || 'enter',
+                        prefix: at('wsPrefixInput')?.value || '',
+                        suffix: at('wsSuffixInput')?.value || '',
+                        stripNewlines: !!at('wsStripNewlines')?.checked,
+                    });
+                    await refreshStatus(at('wsInterfaceSelect')?.value);
+                    if (btn) {
+                        const orig = btn.textContent;
+                        btn.textContent = 'Saved';
+                        setTimeout(() => { btn.textContent = orig; }, 1500);
+                    }
+                });
+
+                at('wsTestTypeBtn')?.addEventListener('click', () => {
+                    const btn = at('wsTestTypeBtn');
+                    if (countdownTimer) return;
+                    let seconds = 3;
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = 'Focus scan box (' + seconds + 's)...';
+                    }
+                    countdownTimer = setInterval(async () => {
+                        seconds -= 1;
+                        if (seconds > 0) {
+                            if (btn) btn.textContent = 'Focus scan box (' + seconds + 's)...';
+                            return;
+                        }
+                        clearInterval(countdownTimer);
+                        countdownTimer = null;
+                        if (btn) {
+                            btn.textContent = 'Typing...';
+                        }
+                        try {
+                            await api.testType('TEST-BARCODE-12345');
+                        } finally {
+                            if (btn) {
+                                btn.disabled = false;
+                                btn.textContent = 'Test type (3s delay)';
+                            }
+                            await refreshStatus(at('wsInterfaceSelect')?.value);
+                        }
+                    }, 1000);
+                });
+
+                at('wsClearHistoryBtn')?.addEventListener('click', async () => {
+                    await api.clearHistory();
+                    await refreshStatus(at('wsInterfaceSelect')?.value);
+                });
+
+                api.onState((payload) => {
+                    if (!currentStatus) {
+                        refreshStatus();
+                        return;
+                    }
+                    renderState({ ...currentStatus, ...payload });
+                });
+
+                refreshStatus();
+            });
         })();
 
     </script>

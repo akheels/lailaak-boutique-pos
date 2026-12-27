@@ -141,6 +141,7 @@ try {
 
 const { HardwareManager } = require('./hardware-manager');
 const { setupHardwareIPC, readLocalBranches } = require('./hardware-ipc');
+const { WirelessScannerService } = require('./wireless-scanner');
 const MongoDBManager = require('./mongodb-manager');
 const KOTManager = require('./kot-manager');
 const BillManager = require('./bill-manager');
@@ -562,6 +563,7 @@ let hardwareWindow;
 let backupWindow;
 let mongoDBManager;
 let syncAgentManager = null;
+let wirelessScanner = null;
 const supportDiagnostics = require('./diagnostics').setup({ ipcMain,
   hardware: () => hardwareManager, sync: () => syncAgentManager,
   audio: () => ({ enabled: require('./kitchen-audio').enabled() }) });
@@ -661,6 +663,9 @@ if (hasSingleInstanceLock) {
     if (openArg) {
       const target = openArg.split('=')[1];
       if (target === 'hardware') openHardwareManager();
+      else if (/^hardware:(receipt|cash|weight|scanner|kot|screen|sound|mobile)$/.test(target)) {
+        openHardwareManager(target.split(':')[1]);
+      }
       else if (target === 'backup') openBackupManager();
       else if (target === 'update') openUpdateManager();
       else if (target === 'cloud') openCloudManager();
@@ -839,6 +844,12 @@ function shutdownSteps() {
       says:  'Stopping connectors...',
       ms:    SHUTDOWN_TIMEOUTS.backupScheduler,
       run:   () => connectorSupervisor?.stopAll(),
+    },
+    {
+      label: 'Wireless scanner',
+      says:  'Stopping the wireless barcode scanner...',
+      ms:    SHUTDOWN_TIMEOUTS.backupScheduler,
+      run:   async () => { if (wirelessScanner) await wirelessScanner.stop(); },
     },
     {
       label: 'API server',
@@ -1939,6 +1950,27 @@ ipcMain.handle('desktop:capabilities', () => ({
   backup: true,
   cloudConnected: fs.existsSync(CLOUD_CONFIG_FILE)
 }));
+
+ipcMain.handle('desktop:get-brand', () => {
+  const brand = localBrand();
+  if (!brand) return { enabled: false, name: 'Posnic', logoDataUrl: null };
+  const logoPath = [
+    path.join(BRAND_DIR, 'brand-login-logo.png'),
+    path.join(BRAND_DIR, 'brand-logo.png'),
+    path.join(BRAND_DIR, 'brand-icon.png'),
+  ].find((p) => fs.existsSync(p));
+  let logoDataUrl = null;
+  if (logoPath) {
+    try {
+      logoDataUrl = `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
+    } catch { /* fall back to default logo in the page */ }
+  }
+  return {
+    enabled: true,
+    name: typeof brand.name === 'string' && brand.name.trim() ? brand.name.trim() : 'Posnic',
+    logoDataUrl,
+  };
+});
 
 // Startup is an operating-system preference, shared by Settings and the shell.
 ipcMain.handle('desktop:behaviour-get', () => ({
@@ -4213,14 +4245,31 @@ ipcMain.handle('tray:set-branches', (_event, data) => {
  * does, because that is what Windows wants for a taskbar and tray at multiple
  * sizes from one file.
  */
+function localBrand() {
+  try {
+    const brand = JSON.parse(fs.readFileSync(BRAND_FILE, 'utf8'));
+    if (brand && brand.enabled === true) return brand;
+  } catch (e) { /* unbranded */ }
+  return null;
+}
+
 function appIconPath() {
+  const brand = localBrand();
+  const brandCandidates = brand
+    ? (process.platform === 'win32'
+        ? [path.join(BRAND_DIR, 'brand-icon.ico'), path.join(BRAND_DIR, 'brand-icon.png'), path.join(BRAND_DIR, 'brand-logo.png')]
+        : [path.join(BRAND_DIR, 'brand-icon.png'), path.join(BRAND_DIR, 'brand-logo.png'), path.join(BRAND_DIR, 'brand-icon.ico')])
+    : [];
   const file = process.platform === 'win32' ? 'app.ico' : 'app.png';
-  const candidates = app.isPackaged
-    ? [path.join(process.resourcesPath, file), path.join(process.resourcesPath, 'app.ico')]
-    : [
-        path.join(__dirname, '..', 'builds', file === 'app.png' ? 'icon-256.png' : 'app.ico'),
-        path.join(__dirname, '..', 'builds', 'app.ico'),
-      ];
+  const candidates = [
+    ...brandCandidates,
+    ...(app.isPackaged
+      ? [path.join(process.resourcesPath, file), path.join(process.resourcesPath, 'app.ico')]
+      : [
+          path.join(__dirname, '..', 'builds', file === 'app.png' ? 'icon-256.png' : 'app.ico'),
+          path.join(__dirname, '..', 'builds', 'app.ico'),
+        ]),
+  ];
   /* The .ico is kept as a last resort rather than returning nothing: a wrong
      icon is better than a missing window. */
   return candidates.find((p) => { try { return fs.existsSync(p); } catch (e) { return false; } }) || candidates[0];
@@ -4231,8 +4280,9 @@ function createTray() {
     const iconPath = appIconPath();
     if (!fs.existsSync(iconPath)) return;
 
+    const brandTitle = (localBrand()?.name || '').trim() || 'Posnic';
     tray = new Tray(iconPath);
-    tray.setToolTip('Posnic');
+    tray.setToolTip(brandTitle);
 
     const rebuild = () => {
       const branchItems = trayBranches.branches.length
@@ -4260,7 +4310,7 @@ function createTray() {
 
       tray.setContextMenu(Menu.buildFromTemplate([
         {
-          label: 'Open Posnic',
+          label: `Open ${brandTitle}`,
           click: () => { global.__posnicStartHidden = false; if (mainWindow) { mainWindow.show(); mainWindow.focus(); } }
         },
         { type: 'separator' },
@@ -4278,7 +4328,7 @@ function createTray() {
              at the end of it on the quit path that actually honours it. */
           click: () => { relaunchAfterQuit = true; app.quit(); }
         },
-        { label: 'Quit Posnic', click: () => app.quit() }
+        { label: `Quit ${brandTitle}`, click: () => app.quit() }
       ]));
     };
     rebuild();
@@ -4534,6 +4584,14 @@ async function awaitPreviousShutdown(previous) {
  * ignored.
  */
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+if (process.platform === 'win32') {
+  const brand = localBrand();
+  if (brand && brand.name) {
+    const slug = String(brand.name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
+    app.setAppUserModelId(`com.posnic.brand.${slug}`);
+  }
+}
 
 app.whenReady().then(async () => {
   require('./print-temp-files').cleanup(app.getPath('temp'));
@@ -5007,9 +5065,27 @@ app.whenReady().then(async () => {
     return true;
   });
 
+  wirelessScanner = new WirelessScannerService({
+    dataDir: path.join(app.getPath('userData'), 'wireless-scanner'),
+  });
+
   // Setup IPC handlers
-  setupHardwareIPC(hardwareManager, kotManager, billManager);
+  setupHardwareIPC(hardwareManager, kotManager, billManager, wirelessScanner);
   console.log('Hardware IPC handlers registered');
+
+  wirelessScanner.start()
+    .then(() => {
+      const openArg = (process.argv || []).find((a) => a.startsWith('--open='));
+      if (!openArg) return;
+      const target = openArg.split('=')[1];
+      if (target === 'hardware') openHardwareManager();
+      else if (/^hardware:(receipt|cash|weight|scanner|kot|screen|sound|mobile)$/.test(target)) {
+        openHardwareManager(target.split(':')[1]);
+      }
+    })
+    .catch((error) => {
+      console.warn('[WirelessScanner] Did not start:', error && error.message);
+    });
 
   /*
    * KEEP THE MACHINE AWAKE WHILE THE SHOP IS TRADING, and catch up the moment

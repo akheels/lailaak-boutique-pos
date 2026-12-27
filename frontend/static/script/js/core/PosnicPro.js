@@ -6289,7 +6289,9 @@ $('.custom_report_search_input').on('keyup', function (event) {
         // Read by the desktop title bar, which is built before this runs on a
         // cold load and must not fall back to our name.
         window.POSNIC_BRAND_NAME = brand.name;
-        $('h1.title_h2').text(brand.name);
+        $('h1.title_h2')
+            .text(brand.name)
+            .toggleClass('title_h2--compact', String(brand.name).trim().length > 12);
         if (document.title) {
             document.title = document.title.replace(/PosnicPro|POSNIC|Posnic/g, brand.name);
         }

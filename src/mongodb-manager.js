@@ -39,6 +39,12 @@ const MISSING_RUNTIME = 0xC0000135 | 0;     // -1073741515 as a signed int
 
 function describeMongodExit(code) {
   const unsigned = code >>> 0;
+  if (unsigned === 0xC000001D) {
+    return 'The database could not start because this CPU does not support the ' +
+      'instruction set (AVX) required by this mongod.exe binary. Use MongoDB ' +
+      '4.4.29 (Windows x86_64) via src/download-mongodb.bat. ' +
+      '(mongod exit 0xC000001D, illegal instruction)';
+  }
   if (unsigned === 0xC0000135) {
     return 'The database could not start because the Microsoft Visual C++ Runtime ' +
       'is not installed on this computer. Install the Microsoft Visual C++ ' +
@@ -65,7 +71,62 @@ function describeMongodExit(code) {
 /* Repairing cannot help when the executable itself will not load. */
 function isRepairable(code) {
   const unsigned = code >>> 0;
-  return unsigned !== 0xC0000135 && unsigned !== 0xC0000142 && unsigned !== 0xC000007B;
+  return unsigned !== 0xC000001D && unsigned !== 0xC0000135 && unsigned !== 0xC0000142 && unsigned !== 0xC000007B;
+}
+
+function detectIncompatibleDataLog(logPath) {
+  try {
+    if (!logPath || !fs.existsSync(logPath)) return false;
+    const stat = fs.statSync(logPath);
+    const readSize = Math.min(stat.size, 16 * 1024);
+    const fd = fs.openSync(logPath, 'r');
+    const buf = Buffer.alloc(readSize);
+    fs.readSync(fd, buf, 0, readSize, stat.size - readSize);
+    fs.closeSync(fd);
+    const tail = buf.toString('utf8');
+    return /unsupported WiredTiger|incompatible data|UPGRADE PROBLEM|This version of MongoDB is too old|Found an incompatible/i.test(tail);
+    return /unsupported WiredTiger|UnsupportedFormat|unsupported format version|too old or too new for this mongod|incompatible data|UPGRADE PROBLEM|This version of MongoDB is too old|Found an incompatible/i.test(tail);
+  } catch {
+    return false;
+  }
+}
+
+function findSystemMongod(binaryName) {
+  const envPath = process.env.MONGOD_PATH;
+  if (envPath && fs.existsSync(envPath)) return envPath;
+
+  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  for (const dir of pathDirs) {
+    const candidate = path.join(dir, binaryName);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+
+  if (process.platform === 'win32') {
+    const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+    const candidates = [];
+    for (const root of roots) {
+      const serverDir = path.join(root, 'MongoDB', 'Server');
+      if (!fs.existsSync(serverDir)) continue;
+      let versions = [];
+      try {
+        versions = fs.readdirSync(serverDir);
+      } catch (e) {
+        continue;
+      }
+      for (const ver of versions) {
+        const bin = path.join(serverDir, ver, 'bin', binaryName);
+        if (fs.existsSync(bin)) candidates.push({ ver, bin });
+      }
+    }
+    if (candidates.length) {
+      candidates.sort((a, b) => b.ver.localeCompare(a.ver, undefined, { numeric: true }));
+      return candidates[0].bin;
+    }
+    return null;
+  }
+
+  const posixCandidates = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'].map((dir) => path.join(dir, binaryName));
+  return posixCandidates.find((candidate) => fs.existsSync(candidate)) || null;
 }
 
 class MongoDBManager {
@@ -73,6 +134,7 @@ class MongoDBManager {
     this.mongoProcess = null;
     this.isRunning = false;
     this.usingExternal = false; // true when reusing an already-listening mongod
+    this.usingSystemBinary = false;
     this.onUnexpectedExit = null; // main process can hook restarts/health here
 
     // Determine base path for MongoDB binary (read-only in packaged app)
@@ -118,12 +180,25 @@ class MongoDBManager {
      * the user to run download-mongodb.bat, a batch file, on a Mac. Those builds
      * were not degraded; they could not open at all.
      */
-    this.mongoPath = path.join(
+    const binaryName = process.platform === 'win32' ? 'mongod.exe' : 'mongod';
+    const bundledMongoPath = path.join(
       binBasePath,
       'mongodb',
       'bin',
-      process.platform === 'win32' ? 'mongod.exe' : 'mongod'
+      binaryName
     );
+    this.bundledMongoPath = bundledMongoPath;
+    if (!isPackaged && !fs.existsSync(bundledMongoPath)) {
+      const systemMongoPath = findSystemMongod(binaryName);
+      if (systemMongoPath) {
+        this.mongoPath = systemMongoPath;
+        this.usingSystemBinary = true;
+      } else {
+        this.mongoPath = bundledMongoPath;
+      }
+    } else {
+      this.mongoPath = bundledMongoPath;
+    }
     this.dataPath = path.join(writableBasePath, 'mongodb', 'data');
     this.logPath = path.join(writableBasePath, 'mongodb', 'log', 'mongodb.log');
     this.credentialsPath = path.join(writableBasePath, '.mongodb-credentials.json');
@@ -291,10 +366,13 @@ class MongoDBManager {
       console.error('❌ Bundled MongoDB not found at:', this.mongoPath);
       console.error(
         process.platform === 'win32'
-          ? '📥  Please run: download-mongodb.bat'
+          ? '📥  Please run: src/download-mongodb.bat'
           : '📥  The bundled database is missing from this build.'
       );
       throw new Error('Bundled MongoDB not found');
+    }
+    if (this.usingSystemBinary) {
+      console.log(`ℹ️ Bundled MongoDB not found at ${this.bundledMongoPath}; using system binary: ${this.mongoPath}`);
     }
 
     // A mongod is already listening (leftover from a crashed session, or a
@@ -340,6 +418,18 @@ class MongoDBManager {
       if (firstError.exitCode !== undefined && !isRepairable(firstError.exitCode)) {
         console.error('   Not a data problem; skipping repair.');
         throw firstError;
+      }
+
+      if (detectIncompatibleDataLog(this.logPath)) {
+        const msg =
+          'MongoDB data files are incompatible with this MongoDB version (for example, ' +
+          'created by MongoDB 5.0/7.0/8.0/9.0 and opened by MongoDB 4.4). ' +
+          `Back up and clear "${this.dataPath}" (and remove ".mongodb-credentials.json" / ".mongodb-setup-done"), ` +
+          'then restart Posnic to initialize a fresh MongoDB 4.4 database.';
+        console.error('   ' + msg);
+        const incompatErr = new Error(msg);
+        incompatErr.code = 'MONGODB_INCOMPATIBLE_DATA';
+        throw incompatErr;
       }
 
       const repaired = await this._runRepair();
@@ -442,7 +532,7 @@ class MongoDBManager {
           );
         }
       });
-      await client.close().catch(() => {});
+      await client.close().catch(() => { });
     } catch (err) {
       console.warn('Clean shutdown command failed, will fall back to kill:', err.message);
     }

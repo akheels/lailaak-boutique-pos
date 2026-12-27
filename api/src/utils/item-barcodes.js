@@ -1,3 +1,6 @@
+const crypto = require('node:crypto');
+const gtin = require('./gtin');
+
 // Barcode identity is local to a shop branch. Variants are sellable items too.
 const normalize = (value) =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
@@ -69,6 +72,25 @@ async function withWriteLock(context, operation) {
   }
 }
 
+function generateInStoreEan13() {
+  const body = `200${String(crypto.randomInt(0, 1_000_000_000)).padStart(9, '0')}`;
+  return `${body}${gtin.checkDigit(body)}`;
+}
+
+async function generateUnique(
+  collection,
+  { branchId, licenseId, reservedCodes = [], maxAttempts = 20 } = {}
+) {
+  const reserved = new Set((reservedCodes || []).map(normalize).filter(Boolean));
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const candidate = generateInStoreEan13();
+    if (reserved.has(candidate)) continue;
+    const clash = await findConflict(collection, [candidate], { branchId, licenseId });
+    if (!clash) return candidate;
+  }
+  throw new Error('Could not generate a unique barcode for this branch.');
+}
+
 module.exports = {
   normalize,
   codes,
@@ -77,5 +99,7 @@ module.exports = {
   branchScope,
   conflictMessage,
   findConflict,
+  generateInStoreEan13,
+  generateUnique,
   withWriteLock,
 };

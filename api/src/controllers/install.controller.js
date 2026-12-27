@@ -37,7 +37,9 @@ class InstallController extends BaseController {
         const readableErrors = errors
           .array()
           .map((err) => `${err.param}: ${err.msg}`)
+          .map((err) => `${err.path || err.param}: ${err.msg}`)
           .join(', ');
+        console.warn('⚠️ Install validation failed:', readableErrors);
         return this.sendError(res, ERROR_MESSAGES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST, {
           errors: errors.array(),
           readable: readableErrors,
@@ -71,7 +73,9 @@ class InstallController extends BaseController {
         const readableErrors = errors
           .array()
           .map((err) => `${err.param}: ${err.msg}`)
+          .map((err) => `${err.path || err.param}: ${err.msg}`)
           .join(', ');
+        console.warn('⚠️ Install validation failed:', readableErrors);
         return this.sendError(res, ERROR_MESSAGES.VALIDATION_ERROR, HTTP_STATUS.BAD_REQUEST, {
           errors: errors.array(),
           readable: readableErrors,

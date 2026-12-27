@@ -38,7 +38,7 @@
         }
 
         .logo { margin-bottom: 34px; }
-        .logo img { width: 150px; height: auto; }
+        .logo img { max-width: 190px; max-height: 150px; width: auto; height: auto; object-fit: contain; transition: opacity 0.12s ease; }
 
         .spinner-container {
             position: relative;
@@ -191,7 +191,7 @@
 </head>
 <body class="desktop-window" data-desktop-window="startup">
     <div class="loading-container">
-        <div class="logo"><img src="../builds/512-posnic.png" alt="Posnic"></div>
+        <div class="logo"><img id="loadingLogo" alt="POS" style="opacity:0"></div>
 
         <div class="spinner-container">
             <div class="spinner"></div>
@@ -230,6 +230,31 @@
     </div>
 
     <script>
+        (function applyLoadingBrand() {
+            const img = document.getElementById('loadingLogo');
+            const showFallback = () => {
+                if (!img) return;
+                img.src = '../builds/512-posnic.png';
+                img.alt = 'Posnic';
+                img.style.opacity = '1';
+            };
+            const getter = window.electronAPI && window.electronAPI.desktop && window.electronAPI.desktop.getBrand;
+            if (!getter) {
+                showFallback();
+                return;
+            }
+            getter().then((brand) => {
+                if (brand && brand.enabled && brand.logoDataUrl) {
+                    img.src = brand.logoDataUrl;
+                    img.alt = brand.name || 'POS';
+                    if (brand.name) document.title = 'Loading ' + brand.name + '...';
+                    img.style.opacity = '1';
+                } else {
+                    showFallback();
+                }
+            }).catch(showFallback);
+        })();
+
         let progress = 0;
         let hasRealProgress = false;
         const progressFill = document.getElementById('progressFill');

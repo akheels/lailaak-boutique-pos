@@ -48,7 +48,7 @@ PosnicPro.inventorycounts.markView = function (view) {
 PosnicPro.inventorycounts.leaveSection = function (view) {
     this.markView(view || 'overview');
     $('#inventorycounts').removeClass('count-section').removeAttr('data-section');
-    $('#inventory_section_host').hide();
+    $('#inventory_section_host, #location_audit_host').hide();
     $('#inventorycounts .count-workspace').show();
 };
 PosnicPro.inventorycounts.mountSection = function (name) {

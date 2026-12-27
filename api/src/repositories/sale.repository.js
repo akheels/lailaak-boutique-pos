@@ -205,23 +205,30 @@ const buildReturnedQtyMap = (itemsReturnBlocks = []) => {
   return returned;
 };
 
-const buildReturnSignature = (saleObjectId, returnItems = [], payload = {}) => {
-  const normalizedItems = (Array.isArray(returnItems) ? returnItems : [])
-    .map((item) => ({
-      item_id: normalizeReturnItemKey(item),
-      qty: roundQty(item.item_quantity),
-      price: round(toNumberSafe(item.item_price, 0), 2),
-      total: round(toNumberSafe(item.total_amount, 0), 2),
-    }))
-    .filter((item) => item.item_id && item.qty > 0)
-    .sort((a, b) => a.item_id.localeCompare(b.item_id));
+const buildReturnSignature = (
+  saleObjectId,
+  returnItems = [],
+  payload = {},
+  remainingItems = []
+) => {
+  const normalizeLines = (list) =>
+    (Array.isArray(list) ? list : [])
+      .map((item) => ({
+        item_id: normalizeReturnItemKey(item),
+        qty: roundQty(item.item_quantity),
+        price: round(toNumberSafe(item.item_price, 0), 2),
+        total: round(toNumberSafe(item.total_amount, 0), 2),
+      }))
+      .filter((item) => item.item_id && item.qty > 0)
+      .sort((a, b) => a.item_id.localeCompare(b.item_id));
 
   return crypto
     .createHash('sha256')
     .update(
       JSON.stringify({
         sale_id: String(saleObjectId),
-        items: normalizedItems,
+        items: normalizeLines(returnItems),
+        remaining_items: normalizeLines(remainingItems),
         extra_discount: round(toNumberSafe(payload.extra_discount, 0), 2),
         extra_discount_type: payload.extra_discount_type || '',
         round_off_check: Boolean(payload.round_off_check),
@@ -4880,7 +4887,7 @@ class SalesRepository {
         };
       }
 
-      const returnSignature = buildReturnSignature(saleObjectId, returnItems, payload);
+      const returnSignature = buildReturnSignature(saleObjectId, returnItems, payload, items);
       const existingReturnTransactions = Array.isArray(saleDocument.return_refund_transactions)
         ? saleDocument.return_refund_transactions
         : [];

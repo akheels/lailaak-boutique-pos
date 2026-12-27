@@ -1160,6 +1160,12 @@ PosnicPro.sales = {
             ? '<span class="rs-pill hold">' + esc(proc) + '</span>'
             : partial ? '<span class="rs-pill unpaid"><lang class="lang_partial">Partial</lang></span>'
             : unpaid ? '<span class="rs-pill unpaid"><lang class="lang_unpaid">Unpaid</lang></span>' : '<span class="rs-pill paid"><lang class="lang_paid">Paid</lang></span>';
+        var fullReturn = /full\s*return/i.test(proc)
+            || (/return/i.test(proc) && Array.isArray(d.items) && d.items.length === 0);
+        var canReturnMore = !fullReturn && !cancelled;
+        var canDeleteSale = !/return/i.test(proc)
+            && PosnicPro.local.get('usertype') === 'super_admin'
+            && PosnicPro.local.get('allow_sale_hard_delete') === 'true';
         var toolbar = '<div class="p-doc-toolbar">'
             + '<button type="button" class="btn btn-sm btn-light" title="Show or hide the list" data-t-title="lang_show_or_hide_the_list" aria-label="Show or hide the list" data-t-aria-label="lang_show_or_hide_the_list" onclick="PosnicPro.masterDetail.toggleRail(\'#sales_split\');"><i class="feather icon-sidebar"></i></button>'
             + '<span class="p-doc-title">' + esc(d.sales_id) + '</span>' + pill
@@ -1183,12 +1189,12 @@ PosnicPro.sales = {
             + '<div class="dropdown-divider"></div>'
             + '<a class="dropdown-item sale-invoice-link" href="javascript:void(0)" data-sale-id="' + esc(id) + '"><i class="feather icon-link mr-2"></i>Copy invoice link</a>'
             + '</div></div>'
-            + (!/return/i.test(proc)
+            + (canReturnMore || canDeleteSale
                 ? '<div class="btn-group">'
                     + '<button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><lang class="lang_tab_more">More</lang></button>'
                     + '<div class="dropdown-menu dropdown-menu-right">'
-                    + '<a class="dropdown-item" data-module="sales" data-access="write" href="javascript:void(0)" onclick="hasher.setHash(\'sales/' + esc(id) + '/return\');"><i class="feather icon-corner-up-left mr-2"></i>Return items</a>'
-                    + (PosnicPro.local.get('usertype') === 'super_admin' && PosnicPro.local.get('allow_sale_hard_delete') === 'true' ? '<a class="dropdown-item text-danger" data-module="sales" data-access="delete" href="javascript:void(0)" onclick="PosnicPro.sales.showDelete(\'' + esc(id) + '\');"><i class="feather icon-trash-2 mr-2"></i><lang class="lang_delete_sale">Delete sale</lang></a>' : '')
+                    + (canReturnMore ? '<a class="dropdown-item" data-module="sales" data-access="write" href="javascript:void(0)" onclick="hasher.setHash(\'sales/' + esc(id) + '/return\');"><i class="feather icon-corner-up-left mr-2"></i>Return items</a>' : '')
+                    + (canDeleteSale ? '<a class="dropdown-item text-danger" data-module="sales" data-access="delete" href="javascript:void(0)" onclick="PosnicPro.sales.showDelete(\'' + esc(id) + '\');"><i class="feather icon-trash-2 mr-2"></i><lang class="lang_delete_sale">Delete sale</lang></a>' : '')
                     + '</div></div>'
                 : '')
             + '<button type="button" class="btn btn-sm btn-light" title="Close and show the full list" data-t-title="lang_close_and_show_the_full_list" aria-label="Close" data-t-aria-label="lang_close_title" onclick="PosnicPro.sales.closeDoc();"><i class="feather icon-x"></i></button>'
@@ -4850,7 +4856,7 @@ PosnicPro.sales.editSale = {
         }
 
         if (salesAction === 'return') {
-            PosnicPro.sales.returnSalesLineTable = $('#sales_new_items_table tbody tr').map(function () {
+            PosnicPro.sales.returnSalesLineTable = $('#sales_new_items_table tbody tr').not('#sales_new_tablerow_content_area, .sales_new_tablerow_content_area').map(function () {
                 let itemid = $(this).find(':nth-child(9)').text();
                 var available_qty = parseInt($('#returndecreSales_' + itemid).text()) + parseInt($('#returnavailable_' + itemid).text());
                 var total_item_quantity = $('#touchsale_item_return_qty' + itemid).val();
@@ -4896,7 +4902,7 @@ PosnicPro.sales.editSale = {
                     discount_description: $('#discount_description').val()
                 };
             }).get();
-            PosnicPro.sales.returnitemSalesLineTable = $('#sales_return_items_table tbody tr').map(function () {
+            PosnicPro.sales.returnitemSalesLineTable = $('#sales_return_items_table tbody tr').not('#sales_new_tablerow_content_area, .sales_new_tablerow_content_area').map(function () {
                 let itemid = $(this).find(':nth-child(11)').text();
                 var gst_tax_value = $('#returnSalesGstTax_' + itemid).text();
                 var branch_state = $("#setting_state").val();
@@ -4938,7 +4944,7 @@ PosnicPro.sales.editSale = {
             for (var i = 0; i < process_return; i++) {
                 editSalesCompanyPrice += parseInt(PosnicPro.sales.returnSalesLineTable[i].company_price_total);
             }
-            var process_status = (isNaN(editSalesCompanyPrice) === true) ? 'FullReturn' : 'PartialReturn';
+            var process_status = (process_return === 0 || isNaN(editSalesCompanyPrice) === true) ? 'FullReturn' : 'PartialReturn';
             var SalesDocumentId = 0;
             SalesDocumentId = PosnicPro.sales.editSaleId;
             SalesDocumentId = (salesAction === 'return') ? PosnicPro.sales.refundSaleId : SalesDocumentId;
@@ -6556,7 +6562,7 @@ PosnicPro.sales.quantity = {
                 $('#returndecreSales_' + id).text(ItemQty);
 
             }
-            PosnicPro.sales.returnitemSalesLineTable = $('#sales_return_items_table tbody tr').map(function () {
+            PosnicPro.sales.returnitemSalesLineTable = $('#sales_return_items_table tbody tr').not('#sales_new_tablerow_content_area, .sales_new_tablerow_content_area').map(function () {
                 var itemid = $(this).find(':nth-child(11)').text();
                 return {
                     totalPrice: $('#returnSalesLineTotal_' + itemid).text()

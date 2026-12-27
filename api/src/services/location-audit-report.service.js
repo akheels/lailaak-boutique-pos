@@ -230,7 +230,7 @@ function buildPdfReport(detail) {
     } else {
       for (const n of nodeMetrics.slice(0, 120)) {
         doc.text(
-          `${n.name} (${n.nodeType} · ${n.barcode}) — ${n.auditPct}% | Exp: ${n.expectedUnits} | Scanned: ${n.scannedUnits} | Rem: ${n.remainingUnits} | Loss: ${n.missingValue}`
+          `${n.name} (${n.nodeType} · ${n.barcode}) - ${n.auditPct}% | Exp: ${n.expectedUnits} | Scanned: ${n.scannedUnits} | Rem: ${n.remainingUnits} | Loss: ${n.missingValue}`
         );
       }
     }
@@ -242,7 +242,7 @@ function buildPdfReport(detail) {
     if (!exceptions.missing.length) doc.text('None.');
     for (const r of exceptions.missing.slice(0, 200)) {
       doc.text(
-        `${r.productBarcode} · ${r.productName} @ ${r.nodeName} (${r.nodeBarcode}) — Exp: ${r.expectedQty}, Scanned: ${r.scannedQty}, Missing: ${r.missingQty}, Loss: ${r.missingValue}`
+        `${r.productBarcode} · ${r.productName} @ ${r.nodeName} (${r.nodeBarcode}) - Exp: ${r.expectedQty}, Scanned: ${r.scannedQty}, Missing: ${r.missingQty}, Loss: ${r.missingValue}`
       );
     }
     doc.moveDown(0.8);
@@ -256,7 +256,7 @@ function buildPdfReport(detail) {
     if (!exceptions.misplaced.length) doc.text('None.');
     for (const m of exceptions.misplaced.slice(0, 150)) {
       doc.text(
-        `${m.productBarcode} · ${m.productName} — Qty: ${m.qty} (${m.expectedNodeName} → ${m.foundNodeName})`
+        `${m.productBarcode} · ${m.productName} - Qty: ${m.qty} (${m.expectedNodeName} → ${m.foundNodeName})`
       );
     }
     doc.moveDown(0.8);
@@ -267,7 +267,7 @@ function buildPdfReport(detail) {
     if (!exceptions.unknown.length) doc.text('None.');
     for (const u of exceptions.unknown.slice(0, 100)) {
       doc.text(
-        `${u.barcode} — Scans: ${u.scanCount}, Qty: ${u.scannedQty}, Last Node: ${u.lastNodeName || '-'}`
+        `${u.barcode} - Scans: ${u.scanCount}, Qty: ${u.scannedQty}, Last Node: ${u.lastNodeName || '-'}`
       );
     }
     doc.moveDown(0.8);

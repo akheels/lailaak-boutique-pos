@@ -856,9 +856,9 @@ test('the modules have nothing left to tag', () => {
    *     node tests/tools/i18n-tag-js.js --write
    */
   const tool = path.join(__dirname, 'tools', 'i18n-tag-js.js');
-  const run = spawnSync(process.execPath, [tool], { encoding: 'utf8', cwd: path.join(__dirname, '..') });
+  const run = spawnSync(process.execPath, [tool], { encoding: 'utf8', cwd: path.join(__dirname, '..'), env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
   assert.equal(run.status, 0, 'the sweep did not run:\n' + (run.stderr || ''));
-  const line = (run.stdout || '').split('\n').find((l) => l.startsWith('sites changed:')) || '';
+  const line = (run.stdout || '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((l) => l.startsWith('sites changed:')) || '';
   assert.match(line, /^sites changed: 0 /, 'JavaScript still writes English no pack can reach:\n' + run.stdout);
 });
 

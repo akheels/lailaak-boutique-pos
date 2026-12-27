@@ -42,6 +42,7 @@ const MODULE_BY_PREFIX = {
   expenses: 'expense',
   items: 'item',
   'inventory-counts': 'item',
+  locations: 'item',
   receivings: 'receiving',
   registers: 'register',
   sales: 'sales',

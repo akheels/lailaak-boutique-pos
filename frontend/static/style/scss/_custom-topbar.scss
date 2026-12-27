@@ -28,8 +28,10 @@ html.is-electron .topbar { top: var(--titlebar-h, 44px); }
     .mobile-logobar {
       display: inline-block;  
       img {
-        width: 100px;
+        width: auto;
+        max-width: 100px;
         height: 40px;
+        object-fit: contain;
       }
     }
     .mobile-togglebar {

@@ -67,6 +67,7 @@ builds/.brand-backup/
 
 # Local development database, created by mongod for testing. Never committed.
 .devdb/
+.wireless-scanner/
 
 # MongoDB's server binaries, and the Microsoft runtime it needs to start.
 #

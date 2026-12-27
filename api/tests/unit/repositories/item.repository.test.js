@@ -398,6 +398,18 @@ describe('ItemRepository', () => {
       const barcodeQueries = col.findOne.mock.calls.filter(([f]) => f && f.$or);
       expect(barcodeQueries).toHaveLength(0);
     });
+
+    test('auto_barcode generates a unique in-store EAN-13 on create when barcode_id is blank', async () => {
+      const gtin = require('../../../src/utils/gtin');
+      col.findOne.mockResolvedValueOnce(null); // conflict check for first generated candidate
+      col.findOne.mockResolvedValueOnce(null); // existingFilter identity check
+      col.findOne.mockResolvedValueOnce(null); // findConflict final check
+      const r = await repo.upsertItem({ ...data, barcode_id: '', auto_barcode: true }, '', ctx);
+      expect(r.status).toBe(true);
+      expect(r.data.barcode_id).toMatch(/^200\d{10}$/);
+      expect(gtin.isValid(r.data.barcode_id)).toBe(true);
+      expect(col.insertOne.mock.calls[0][0].barcode_id).toBe(r.data.barcode_id);
+    });
     test('returns error without branch/license', async () => {
       const r = await repo.upsertItem(data, '', {});
       expect(r.status).toBe(false);

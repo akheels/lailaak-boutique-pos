@@ -1809,12 +1809,22 @@ class ItemRepository extends BaseModel {
         };
       }
 
+      const wantsAutoBarcode = !id && (data.auto_barcode === true || data.auto_barcode === 'true');
+      let resolvedBarcodeId = itemBarcodes.normalize(data.barcode_id);
+      if (wantsAutoBarcode && !resolvedBarcodeId) {
+        resolvedBarcodeId = await itemBarcodes.generateUnique(collection, {
+          branchId: branchObjectId,
+          licenseId: licenseObjectId,
+          reservedCodes: itemBarcodes.codes(data),
+        });
+      }
+
       // Check for existing item with same details
       const existingFilter = {
         'branch_access.branch_id': branchObjectId,
         license: licenseObjectId,
         name: data.name,
-        barcode_id: data.barcode_id,
+        barcode_id: resolvedBarcodeId,
         mrp_price: parseFloat(data.mrp_price),
         company_price: parseFloat(data.company_price),
         selling_price: parseFloat(data.selling_price),
@@ -1823,7 +1833,7 @@ class ItemRepository extends BaseModel {
       const existing = await collection.findOne(existingFilter);
       if (existing && existing._id.toString() !== id) {
         const duplicateCode = itemBarcodes
-          .codes(data)
+          .codes({ ...data, barcode_id: resolvedBarcodeId })
           .find((code) => itemBarcodes.codes(existing).includes(code));
         if (duplicateCode)
           return {
@@ -1845,12 +1855,28 @@ class ItemRepository extends BaseModel {
        * (this item's codes vs existing primaries and alternates). Blank
        * barcodes are exempt: most quick-entry items have none.
        */
-      const candidateCodes = itemBarcodes.codes(data);
-      const clash = await itemBarcodes.findConflict(collection, candidateCodes, {
+      let candidateCodes = itemBarcodes.codes({ ...data, barcode_id: resolvedBarcodeId });
+      let clash = await itemBarcodes.findConflict(collection, candidateCodes, {
         branchId: branchObjectId,
         licenseId: licenseObjectId,
         selfId: id ? new ObjectId(id) : null,
       });
+      if (clash && wantsAutoBarcode && clash.barcode === resolvedBarcodeId) {
+        resolvedBarcodeId = await itemBarcodes.generateUnique(collection, {
+          branchId: branchObjectId,
+          licenseId: licenseObjectId,
+          reservedCodes: [
+            ...candidateCodes,
+            ...(Array.isArray(data.barcodes) ? data.barcodes : []),
+          ],
+        });
+        candidateCodes = itemBarcodes.codes({ ...data, barcode_id: resolvedBarcodeId });
+        clash = await itemBarcodes.findConflict(collection, candidateCodes, {
+          branchId: branchObjectId,
+          licenseId: licenseObjectId,
+          selfId: id ? new ObjectId(id) : null,
+        });
+      }
       if (clash) {
         return {
           status: 'exist',
@@ -1915,7 +1941,7 @@ class ItemRepository extends BaseModel {
           : {}),
         date: now,
         itemid: resolvedItemId,
-        barcode_id: itemBarcodes.normalize(data.barcode_id),
+        barcode_id: resolvedBarcodeId,
         supplier_name: (data.supplier_name || '').trim(),
         supplier_id:
           data.supplier_id && ObjectId.isValid(data.supplier_id)

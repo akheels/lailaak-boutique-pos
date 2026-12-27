@@ -43,6 +43,9 @@
 #items_v2 .iv2-details[open] summary:before{content:'−'}
 #items_v2 .iv2-details[open] summary{margin-bottom:20px}
 #items_v2 .iv2-secondary{background:var(--iv2-selected);border:1px solid var(--iv2-line);border-radius:7px;color:#095ecb;padding:8px 12px;font:inherit;cursor:pointer;margin-top:10px}
+#items_v2 .iv2-barcode-row{display:flex;gap:8px;align-items:stretch}
+#items_v2 .iv2-barcode-row input{flex:1;min-width:0}
+#items_v2 .iv2-barcode-row .iv2-secondary{margin-top:0;white-space:nowrap;flex-shrink:0}
 #items_v2 .iv2-photo-list{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
 #items_v2 .iv2-photo{width:140px;padding:10px;border:1px solid var(--iv2-line);border-radius:10px;display:flex;flex-direction:column}
 #items_v2 .iv2-photo img{width:118px;height:100px;object-fit:contain}

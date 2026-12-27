@@ -1599,6 +1599,7 @@ const form = document.getElementById('installForm');
             try {
                 const response = await fetch(`${API_BASE}/api/install/add`, {
                     method: 'POST',
+                    credentials: 'omit',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
@@ -2423,6 +2424,7 @@ const form = document.getElementById('installForm');
                 // Call installation API
                 const response = await fetch(`${API_BASE}/api/install/add`, {
                     method: 'POST',
+                    credentials: 'omit',
                     headers: {
                         'Content-Type': 'application/json'
                     },
@@ -2493,6 +2495,21 @@ const form = document.getElementById('installForm');
             event.preventDefault();
             button.click();
         });
+
+        (function applyWizardBrand() {
+            const getter = window.electronAPI && window.electronAPI.desktop && window.electronAPI.desktop.getBrand;
+            if (!getter) return;
+            getter().then((brand) => {
+                if (!brand || !brand.enabled) return;
+                const logo = document.querySelector('.wizard-logo');
+                if (logo && brand.logoDataUrl) {
+                    logo.src = brand.logoDataUrl;
+                    logo.alt = brand.name || 'POS';
+                }
+                const title = document.querySelector('.setup-brand');
+                if (title && brand.name) title.textContent = brand.name;
+            }).catch(() => {});
+        })();
     </script>
 <script src="setup-region-data.js"></script>
 <script src="setup-region.js"></script>

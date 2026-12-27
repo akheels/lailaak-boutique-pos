@@ -110,7 +110,7 @@ function getLocalIP() {
 let _ipcSetupDone = false;
 
 // Hardware Manager IPC Handlers
-function setupHardwareIPC(hardwareManager, kotManager, billManager) {
+function setupHardwareIPC(hardwareManager, kotManager, billManager, wirelessScanner = null) {
   if (_ipcSetupDone) {
     console.log('Hardware IPC handlers already registered, skipping duplicate call');
     return;
@@ -988,6 +988,80 @@ function setupHardwareIPC(hardwareManager, kotManager, billManager) {
     const setup = !screens.configFor(displayId).enabled;
     screens.push(displayId, { setupMode: setup });
     return { ok: true };
+  });
+
+  /* Wireless iPhone camera barcode scanner (integrated HTTP/WSS + Win32 keyboard wedge). */
+  if (wirelessScanner) {
+    wirelessScanner.removeAllListeners('state');
+    wirelessScanner.on('state', (payload) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        try {
+          if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
+          if (!win.webContents.getURL().includes('hardware-manager.html')) continue;
+          win.webContents.send('wireless-scanner:state', payload);
+        } catch {
+          // Ignore closing windows
+        }
+      }
+    });
+  }
+
+  ipcMain.handle('wireless-scanner:get-status', async (_event, selectedIp) => {
+    if (!wirelessScanner) {
+      return {
+        running: false,
+        unavailable: true,
+        error: 'Wireless scanner service not initialized',
+        settings: { enabled: false, keystrokeSuffix: 'enter', stripNewlines: true, paused: false, prefix: '', suffix: '' },
+        history: [],
+        errorLogs: [],
+        connections: { scanners: 0, desktops: 0 },
+        interfaces: [],
+      };
+    }
+    return wirelessScanner.getStatus(typeof selectedIp === 'string' && selectedIp ? selectedIp : null);
+  });
+
+  ipcMain.handle('wireless-scanner:set-enabled', async (_event, enabled) => {
+    if (!wirelessScanner) return { running: false, error: 'Wireless scanner service not initialized' };
+    return wirelessScanner.setEnabled(!!enabled);
+  });
+
+  ipcMain.handle('wireless-scanner:update-settings', (_event, patch) => {
+    if (!wirelessScanner) return null;
+    return wirelessScanner.updateSettings(patch && typeof patch === 'object' ? patch : {});
+  });
+
+  ipcMain.handle('wireless-scanner:test-type', async (_event, text) => {
+    if (!wirelessScanner) return { status: 'error', error: 'Wireless scanner service not initialized' };
+    const value = typeof text === 'string' && text.length > 0 ? text : 'TEST-BARCODE-12345';
+    return wirelessScanner.processTypeRequest({
+      text: value,
+      format: 'Test Type',
+      rawFormat: 'Test',
+      source: 'test',
+    });
+  });
+
+  ipcMain.handle('wireless-scanner:retype', async (_event, text, format) => {
+    if (!wirelessScanner) return { status: 'error', error: 'Wireless scanner service not initialized' };
+    if (typeof text !== 'string' || !text) return { status: 'error', error: 'Barcode text is required' };
+    return wirelessScanner.processTypeRequest({
+      text,
+      format: typeof format === 'string' && format ? format : 'Re-type',
+      rawFormat: 'Re-type',
+      source: 'retype',
+    });
+  });
+
+  ipcMain.handle('wireless-scanner:clear-history', () => {
+    if (!wirelessScanner) return null;
+    return wirelessScanner.clearHistory();
+  });
+
+  ipcMain.handle('wireless-scanner:clear-errors', () => {
+    if (!wirelessScanner) return null;
+    return wirelessScanner.clearErrors();
   });
 
   console.log('Hardware IPC handlers registered');

@@ -703,16 +703,65 @@ app.get('/public/brand.json', serveBrandJson);
  */
 const brandedHtmlCache = new Map();
 
-const rewriteBrandedHtml = (html, name) =>
-  html
+const escapeBrandText = (value) =>
+  String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const brandWordmarkSvg = (name) => {
+  const text = String(name || '').trim();
+  const safe = escapeBrandText(text);
+  const width = Math.max(160, Math.min(420, text.length * 13 + 24));
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="38" viewBox="0 0 ${width} 38" role="img" aria-label="${safe}">`,
+    `  <text x="50%" y="25" text-anchor="middle" fill="#3576BC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6">${safe}</text>`,
+    '</svg>',
+  ].join('\n');
+};
+
+const brandMonogramSvg = (name) => {
+  const words = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const letters = (
+    words.length >= 2 ? words[0][0] + words[1][0] : (words[0] || 'P').slice(0, 2)
+  ).toUpperCase();
+  const safeLetters = escapeBrandText(letters);
+  const safeName = escapeBrandText(name);
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="${safeName}">`,
+    '  <rect width="36" height="36" rx="8" fill="#3576BC"/>',
+    `  <text x="18" y="23" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">${safeLetters}</text>`,
+    '</svg>',
+  ].join('\n');
+};
+
+const rewriteBrandedHtml = (html, name) => {
+  const trimmedName = String(name || '').trim();
+  const safeName = escapeBrandText(trimmedName);
+  const compactClass = trimmedName.length > 12 ? ' title_h2--compact' : '';
+  return html
     .replace(
-      /(<title>)([\s\S]*?)(<\/title>)/i,
-      (_, a, text, b) => a + text.replace(/PosnicPro|POSNIC|Posnic/g, name) + b
+      /(<title\b[^>]*>)([\s\S]*?)(<\/title>)/i,
+      (_, a, text, b) =>
+        a.replace(/\s+data-t="[^"]*"/i, '') + text.replace(/PosnicPro|POSNIC|Posnic/g, safeName) + b
     )
-    .replace(/(<h1 class="title_h2">)([\s\S]*?)(<\/h1>)/i, (_, a, _text, b) => a + name + b)
+    .replace(
+      /<h1 class="title_h2">([\s\S]*?)<\/h1>/gi,
+      () => `<h1 class="title_h2${compactClass}">${safeName}</h1>`
+    )
+    .replace(
+      /(<span class="print-title">)([\s\S]*?)(<\/span>)/gi,
+      (_, a, _text, b) => a + safeName + b
+    )
     .replace(/<meta[^>]+name="(?:author|description)"[^>]*>/gi, (tag) =>
-      tag.replace(/PosnicPro|POSNIC|Posnic/g, name)
+      tag.replace(/PosnicPro|POSNIC|Posnic/g, safeName)
     );
+};
 
 app.use(async (req, res, next) => {
   if (req.method !== 'GET') return next();
@@ -776,10 +825,19 @@ app.use(async (req, res, next) => {
     const brand = await loadBrand();
     if (!brand) return next();
     const bytes = brandLogoBytes(brand, m[1] === 'posnic-logo' ? 'logo' : 'loginLogo');
-    if (!bytes) return next();
-    res.set('content-type', 'image/png');
-    res.set('cache-control', 'no-cache');
-    return res.send(bytes);
+    if (bytes) {
+      res.set('content-type', 'image/png');
+      res.set('cache-control', 'no-cache');
+      return res.send(bytes);
+    }
+    if (brand.name) {
+      const svg =
+        m[1] === 'posnic-logo' ? brandMonogramSvg(brand.name) : brandWordmarkSvg(brand.name);
+      res.set('content-type', 'image/svg+xml; charset=utf-8');
+      res.set('cache-control', 'no-cache');
+      return res.send(svg);
+    }
+    return next();
   } catch (err) {
     return next(); // fall through to the stock logo
   }
@@ -1111,7 +1169,10 @@ app.use(attachDb);
  * fetched itself; see src/realtime/ for both halves.
  */
 const { changeEvents } = require('./src/realtime/change-events');
-const { subscribe: sseSubscribe, closeAll: closeEventStreams } = require('./src/realtime/event-bus');
+const {
+  subscribe: sseSubscribe,
+  closeAll: closeEventStreams,
+} = require('./src/realtime/event-bus');
 process.once('posnic:api-shutdown', closeEventStreams);
 const { protect: sseProtect } = require('./src/middleware/auth');
 app.use(changeEvents);
@@ -1130,10 +1191,21 @@ app.use(
 app.use(['/api/captain/v1', '/captain/v1'], require('./src/routes/captain-access.routes'));
 app.use('/api/kitchen', require('./src/routes/kitchen-board.routes'));
 app.get(/^\/kitchen$/, (_req, res) => res.redirect('/kitchen/'));
-const kitchenLocaleFiles = fs.readdirSync(path.join(__dirname, 'src', 'kitchen-board', 'locales'))
+const kitchenLocaleFiles = fs
+  .readdirSync(path.join(__dirname, 'src', 'kitchen-board', 'locales'))
   .filter((file) => /^(?:index|[a-z]{2}(?:-[A-Z]{2})?)\.json$/.test(file))
   .map((file) => 'locales/' + file);
-for (const file of ['index.html', 'board.js', 'board.css', 'device.js', 'i18n.js', 'manifest.webmanifest', 'sw.js', 'icon.svg', ...kitchenLocaleFiles]) {
+for (const file of [
+  'index.html',
+  'board.js',
+  'board.css',
+  'device.js',
+  'i18n.js',
+  'manifest.webmanifest',
+  'sw.js',
+  'icon.svg',
+  ...kitchenLocaleFiles,
+]) {
   app.get(
     file === 'index.html' ? ['/kitchen/', '/kitchen/index.html'] : '/kitchen/' + file,
     (_req, res) => {
@@ -1149,14 +1221,18 @@ for (const extension of ['html', 'js', 'css']) {
   const suffix = extension === 'html' ? '' : '.' + extension;
   app.get(['/api/captain-setup' + suffix, '/captain-setup' + suffix], (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.sendFile(require('path').join(__dirname, 'src/routes/captain-setup.' + extension), {dotfiles:'allow'});
+    res.sendFile(require('path').join(__dirname, 'src/routes/captain-setup.' + extension), {
+      dotfiles: 'allow',
+    });
   });
 }
 for (const extension of ['html', 'js', 'css']) {
   const suffix = extension === 'html' ? '' : '.' + extension;
   app.get(['/api/mobile-pos-setup' + suffix, '/mobile-pos-setup' + suffix], (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.sendFile('mobile-pos-setup.' + extension, { root: require('path').join(__dirname, 'src/routes') });
+    res.sendFile('mobile-pos-setup.' + extension, {
+      root: require('path').join(__dirname, 'src/routes'),
+    });
   });
 }
 

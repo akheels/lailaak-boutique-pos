@@ -98,6 +98,11 @@
         var state = document.createElement('p'); state.textContent = P.i18n.t('lang_iv2_item_saved', 'Item saved') + ' · ' + (assessment.later ? P.i18n.t('lang_saved_for_later_not_ready_to_sell', 'Saved for later, not ready to sell') : P.i18n.t('lang_ready_to_sell', 'Ready to sell'));
         var price = document.createElement('strong'); price.className = 'iv2-result-price'; price.textContent = family ? P.i18n.t('lang_variants_2', 'Variants') : data.open_price ? P.i18n.t('lang_cashier_types_the_price', 'Cashier types the price') : '…';
         var stock = document.createElement('p'); stock.textContent = data.inventory ? P.i18n.t('lang_opening_stock', 'Opening stock') + ': ' + (family ? P.i18n.t('lang_variants_2', 'Variants') : data.available_quantity) : P.i18n.t('lang_iv2_not_tracked', 'Stock not tracked');
+        var barcodeNote = null;
+        if (!family && data.barcode_id) {
+            barcodeNote = document.createElement('p');
+            barcodeNote.textContent = P.i18n.t('lang_barcode_title', 'Barcode') + ': ' + data.barcode_id;
+        }
         var actions = document.createElement('div'); actions.className = 'iv2-result-actions';
         var another = button(P.i18n.t('lang_iv2_another', 'Create another'), callbacks.reset); actions.append(another);
         if (id && /^[a-zA-Z0-9_-]+$/.test(String(id))) {
@@ -106,7 +111,9 @@
         if (id && !family) actions.append(button(P.i18n.t('lang_iv2_add_details', 'Add more details'), callbacks.edit));
         if (id && family) { var manage = document.createElement('a'); manage.href = '#/items/' + encodeURIComponent(id) + '/edit'; manage.textContent = P.i18n.t('lang_manage_variants', 'Manage variants'); actions.append(manage); }
         actions.append(button(P.i18n.t('lang_iv2_duplicate', 'Duplicate this item'), function () { callbacks.duplicate(); }));
-        box.append(state, heading, price, stock, actions); el('layout').hidden = true; box.hidden = false; another.focus(); box.scrollIntoView({ block: 'start' });
+        box.append(state, heading, price, stock);
+        if (barcodeNote) box.append(barcodeNote);
+        box.append(actions); el('layout').hidden = true; box.hidden = false; another.focus(); box.scrollIntoView({ block: 'start' });
         if (!family && !data.open_price) P.post({ url: 'items/pricePreview', data: JSON.stringify({ price: Number(data.selling_price), tax: Number(data.tax) || 0, tax_type: data.tax_type, discount_amount: Number(data.discount_amount) || 0, discount_percentage: Number(data.discount_percentage) || 0 }) }, function (r) {
             price.textContent = r && r.type === 'success' && r.data && Number.isFinite(Number(r.data.total)) ? (P.local.get('currencySign') || '') + Number(r.data.total).toFixed(2) : '—';
         }, function () { price.textContent = '—'; });
